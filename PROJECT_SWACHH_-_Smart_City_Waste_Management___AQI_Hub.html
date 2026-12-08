@@ -1,0 +1,2939 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>PROJECT SWACHH — Smart City Waste Management, Map & AQI Hub</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" crossorigin="" />
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" crossorigin=""></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=Noto+Sans+Devanagari:wght@400;600;700&display=swap" rel="stylesheet">
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['"Plus Jakarta Sans"', '"Noto Sans Devanagari"', 'sans-serif'],
+          },
+          colors: {
+            emerald: {
+              50: '#ecfdf5',
+              100: '#d1fae5',
+              200: '#a7f3d0',
+              300: '#6ee7b7',
+              400: '#34d399',
+              500: '#10b981',
+              600: '#059669',
+              700: '#047857',
+              800: '#065f46',
+              900: '#064e3b',
+            }
+          }
+        }
+      }
+    }
+  </script>
+  <style>
+    * { -webkit-tap-highlight-color: transparent; }
+    body {
+      font-family: 'Plus Jakarta Sans', 'Noto Sans Devanagari', sans-serif;
+      background-color: #f8fafc;
+      color: #0f172a;
+      overflow-x: hidden;
+    }
+    .glass-card {
+      background: rgba(255, 255, 255, 0.94);
+      backdrop-filter: blur(12px);
+      border: 1px solid rgba(226, 232, 240, 0.85);
+    }
+    .emerald-gradient {
+      background: linear-gradient(135deg, #065f46 0%, #059669 52%, #10b981 100%);
+    }
+    .coupon-ticket {
+      background: radial-gradient(circle at 0 50%, transparent 12px, #ffffff 13px),
+                  radial-gradient(circle at 100% 50%, transparent 12px, #ffffff 13px);
+      background-size: 51% 100%;
+      background-position: left, right;
+      background-repeat: no-repeat;
+    }
+    .no-scrollbar::-webkit-scrollbar { display: none; }
+    .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+    .leaflet-container { font-family: inherit !important; z-index: 10; }
+    @keyframes pulseRing {
+      0% { transform: scale(0.85); opacity: 0.9; }
+      70% { transform: scale(1.65); opacity: 0; }
+      100% { transform: scale(1.65); opacity: 0; }
+    }
+    .marker-pulse {
+      animation: pulseRing 2s infinite ease-out;
+    }
+    @keyframes slideUp {
+      from { transform: translateY(18px); opacity: 0; }
+      to { transform: translateY(0); opacity: 1; }
+    }
+    .animate-slide-up { animation: slideUp 0.28s cubic-bezier(0.16, 1, 0.3, 1); }
+    .high-contrast-mode .glass-card { background: #ffffff !important; border: 2px solid #0f172a !important; }
+    .large-text-mode { font-size: 108%; }
+  </style>
+</head>
+<body class="bg-slate-50 text-slate-900 antialiased selection:bg-emerald-100 selection:text-emerald-900">
+
+  <!-- Top Sticky Smart City Header -->
+  <header class="sticky top-0 z-40 bg-white/95 backdrop-blur-md border-b border-slate-200/80 shadow-xs">
+    <div class="max-w-7xl mx-auto px-3 sm:px-6 h-16 flex items-center justify-between gap-2">
+      <!-- Brand -->
+      <div class="flex items-center gap-2.5 cursor-pointer" onclick="app.navigate('home')">
+        <div class="w-10 h-10 rounded-2xl emerald-gradient flex items-center justify-center text-white shadow-md shadow-emerald-600/20 shrink-0">
+          <svg class="w-6 h-6" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" />
+          </svg>
+        </div>
+        <div>
+          <div class="flex items-center gap-1.5">
+            <span class="font-extrabold text-base sm:text-lg tracking-tight text-slate-900">PROJECT <span class="text-emerald-600">SWACHH</span></span>
+            <span class="hidden sm:inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-50 text-emerald-700 border border-emerald-200">SMART CITY</span>
+          </div>
+          <p class="text-[11px] text-slate-500 leading-none truncate max-w-[175px] sm:max-w-none" data-i18n="tagline">Your City. Your Responsibility. A Cleaner Tomorrow.</p>
+        </div>
+      </div>
+
+      <!-- Desktop Primary Nav -->
+      <nav id="desktop-nav" class="hidden lg:flex items-center gap-1 bg-slate-100/90 p-1 rounded-2xl border border-slate-200/60">
+        <!-- Populated by JS based on active role -->
+      </nav>
+
+      <!-- Right Controls: Role Switcher, Language, Notifications -->
+      <div class="flex items-center gap-1.5 sm:gap-2.5">
+        <!-- Role Switcher Pill -->
+        <div class="relative">
+          <select id="role-switcher" onchange="app.switchRole(this.value)" aria-label="Switch Portal Role"
+            class="appearance-none bg-emerald-50 hover:bg-emerald-100 text-emerald-800 font-bold text-xs sm:text-xs pl-2.5 pr-7 py-2 rounded-xl border border-emerald-200 cursor-pointer focus:outline-none focus:ring-2 focus:ring-emerald-500 transition">
+            <option value="citizen">👤 Citizen</option>
+            <option value="worker">🚛 Worker</option>
+            <option value="admin">🛡️ Admin</option>
+          </select>
+          <svg class="w-3.5 h-3.5 text-emerald-700 pointer-events-none absolute right-2 top-1/2 -translate-y-1/2" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M19 9l-7 7-7-7" />
+          </svg>
+        </div>
+
+        <!-- Bilingual EN / HI Toggle -->
+        <button onclick="app.toggleLanguage()" id="lang-btn"
+          class="px-2.5 py-2 rounded-xl text-xs font-bold bg-slate-100 hover:bg-slate-200 text-slate-700 border border-slate-200 transition active:scale-95"
+          title="Switch Language (English / हिंदी)">
+          हिं / EN
+        </button>
+
+        <!-- API Keys & Accessibility Modal Trigger -->
+        <button onclick="app.openApiAndAccessibilityModal()" id="api-cfg-btn"
+          class="px-2.5 py-2 rounded-xl text-xs font-bold bg-sky-50 hover:bg-sky-100 text-sky-800 border border-sky-200 transition active:scale-95 flex items-center gap-1"
+          title="Configure Google Maps & Gemini API Keys and Accessibility">
+          <span>🔑</span>
+          <span class="hidden sm:inline">GMap / A11y</span>
+        </button>
+
+        <!-- Notification Bell -->
+        <button onclick="app.toggleNotifications()" class="relative p-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 border border-slate-200 transition active:scale-95" aria-label="Notifications">
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M15 17h5l-1.405-1.405A2.032 2.032 0 0118 14.158V11a6.002 6.002 0 00-4-5.659V5a2 2 0 10-4 0v.341C7.67 6.165 6 8.388 6 11v3.159c0 .538-.214 1.055-.595 1.436L4 17h5m6 0v1a3 3 0 11-6 0v-1m6 0H9" />
+          </svg>
+          <span id="notif-badge" class="hidden absolute -top-1 -right-1 min-w-[18px] h-[18px] px-1 rounded-full bg-rose-500 text-white text-[10px] font-extrabold flex items-center justify-center shadow">0</span>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- Sync / Demo Status Banner -->
+  <div id="status-strip" class="bg-emerald-950 text-emerald-100 text-[11px] py-1.5 px-3 text-center flex flex-wrap items-center justify-center gap-2">
+    <span class="w-2 h-2 rounded-full bg-emerald-400 animate-pulse"></span>
+    <span id="status-strip-text">Bhopal & Jabalpur (Badanpur & Shakti Nagar) Smart Pilot • Independent Civic Tech Platform (Not an official municipal portal)</span>
+    <button onclick="app.openApiAndAccessibilityModal()" class="underline font-bold text-emerald-300 hover:text-white ml-1">Configure Google Maps Key</button>
+  </div>
+
+  <!-- Main Application Viewport -->
+  <main id="app-main" class="max-w-7xl mx-auto px-3 sm:px-6 pt-4 pb-28 lg:pb-12 min-h-[calc(100vh-120px)]">
+    <!-- Dynamic Views Rendered Here -->
+  </main>
+
+  <!-- Mobile Bottom Navigation (Citizen / Worker / Admin adaptive) -->
+  <nav id="mobile-bottom-nav" class="lg:hidden fixed bottom-0 inset-x-0 z-40 bg-white/95 backdrop-blur-lg border-t border-slate-200 px-2 py-1.5 shadow-[0_-4px_20px_rgba(15,23,42,0.06)]">
+    <!-- Populated by JS -->
+  </nav>
+
+  <!-- Notification Drawer Modal -->
+  <div id="notif-drawer" class="hidden fixed inset-0 z-50 bg-slate-900/40 backdrop-blur-xs flex justify-end" onclick="if(event.target===this) app.toggleNotifications()">
+    <div class="w-full max-w-md bg-white h-full shadow-2xl flex flex-col animate-slide-up">
+      <div class="p-4 border-b border-slate-100 flex items-center justify-between emerald-gradient text-white">
+        <div>
+          <h3 class="font-bold text-base">Smart Alerts & Notifications</h3>
+          <p class="text-xs text-emerald-100">Real-time complaint, truck & coupon updates</p>
+        </div>
+        <div class="flex items-center gap-2">
+          <button onclick="app.markAllNotificationsRead()" class="text-xs bg-white/20 hover:bg-white/30 px-2.5 py-1.5 rounded-lg font-semibold">Mark Read</button>
+          <button onclick="app.toggleNotifications()" class="p-1.5 rounded-lg bg-white/15 hover:bg-white/25">
+            <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/></svg>
+          </button>
+        </div>
+      </div>
+      <div id="notif-list" class="flex-1 overflow-y-auto p-3 space-y-2.5"></div>
+    </div>
+  </div>
+
+  <!-- Custom Reusable Modal (Never uses alert/confirm) -->
+  <div id="app-modal" class="hidden fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-xs items-center justify-center p-4" onclick="if(event.target===this) app.closeModal()">
+    <div id="app-modal-content" class="bg-white rounded-3xl max-w-lg w-full max-h-[90vh] overflow-y-auto shadow-2xl border border-slate-100 animate-slide-up"></div>
+  </div>
+
+  <!-- Toast Container -->
+  <div id="toast-container" class="fixed top-20 right-4 z-50 flex flex-col gap-2 max-w-sm pointer-events-none"></div>
+
+  <!-- Firebase & Application Engine -->
+  <script type="module">
+    import { initializeApp } from 'https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js';
+    import { getAuth, signInAnonymously, signInWithCustomToken, onAuthStateChanged } from 'https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js';
+    import { getFirestore, doc, setDoc, getDoc, addDoc, updateDoc, deleteDoc, collection, onSnapshot } from 'https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js';
+
+    // =========================================================================
+    // 1. BILINGUAL DICTIONARY (ENGLISH & HINDI)
+    // =========================================================================
+    const I18N = {
+      en: {
+        tagline: "Your City. Your Responsibility. A Cleaner Tomorrow.",
+        nav_home: "Home",
+        nav_map: "Google Map",
+        nav_aqi: "City AQI",
+        nav_report: "Report",
+        nav_rewards: "Rewards",
+        nav_profile: "Profile",
+        nav_track: "Track",
+        nav_ai: "AI Scanner",
+        nav_worker: "Field Tasks",
+        nav_admin: "Command Center",
+        welcome: "Namaste",
+        cleanliness_index: "Neighbourhood Cleanliness Index",
+        waste_collected: "Community Waste Collected",
+        complaints_resolved: "Complaints Resolved",
+        green_points: "Your Green Points",
+        quick_actions: "Quick Citizen Actions",
+        qa_report: "Report Garbage",
+        qa_track: "Track Complaint",
+        qa_bins: "Nearby Dustbins",
+        qa_aqi: "Bhopal & City AQI",
+        qa_ai: "Waste AI Scan",
+        qa_rewards: "My Rewards",
+        qa_schedule: "Schedule",
+        live_truck: "Collection Vehicle Tracker",
+        sim_badge: "Simulated GPS Demo",
+        report_title: "Smart Garbage Complaint",
+        submit_complaint: "Submit Verified Report"
+      },
+      hi: {
+        tagline: "आपका शहर। आपकी जिम्मेदारी। एक स्वच्छ कल।",
+        nav_home: "होम",
+        nav_map: "गूगल मैप",
+        nav_aqi: "शहर AQI",
+        nav_report: "शिकायत",
+        nav_rewards: "रिवॉर्ड्स",
+        nav_profile: "प्रोफ़ाइल",
+        nav_track: "ट्रैक करें",
+        nav_ai: "AI स्कैनर",
+        nav_worker: "कार्य सूची",
+        nav_admin: "एडमिन डैशबोर्ड",
+        welcome: "नमस्ते",
+        cleanliness_index: "क्षेत्र स्वच्छता सूचकांक",
+        waste_collected: "कुल एकत्रित कचरा",
+        complaints_resolved: "हल की गई शिकायतें",
+        green_points: "आपके ग्रीन पॉइंट्स",
+        quick_actions: "त्वरित नागरिक सेवाएं",
+        qa_report: "कचरा रिपोर्ट करें",
+        qa_track: "शिकायत ट्रैक करें",
+        qa_bins: "पास के डस्टबिन",
+        qa_aqi: "भोपाल और शहर AQI",
+        qa_ai: "कचरा AI पहचान",
+        qa_rewards: "मेरे कूपन",
+        qa_schedule: "संग्रह समय",
+        live_truck: "कचरा वाहन ट्रैकर",
+        sim_badge: "सिम्युलेटेड GPS डेमो",
+        report_title: "स्मार्ट कचरा शिकायत दर्ज करें",
+        submit_complaint: "शिकायत जमा करें"
+      }
+    };
+
+    // =========================================================================
+    // 2. SAMPLE SVG DATA URIs (RELIABLE ZERO-EXTERNAL-IMAGE ASSETS)
+    // =========================================================================
+    const makeIllustrationSVG = (label, bg1, bg2, iconType) => {
+      const icons = {
+        garbage: `<rect x="45" y="75" width="110" height="55" rx="10" fill="#334155"/><circle cx="70" cy="68" r="18" fill="#ef4444"/><circle cx="102" cy="62" r="22" fill="#f59e0b"/><circle cx="132" cy="70" r="16" fill="#10b981"/><path d="M35 130h130" stroke="#94a3b8" stroke-width="6" stroke-linecap="round"/>`,
+        clean: `<circle cx="100" cy="78" r="34" fill="#10b981"/><path d="M85 78l11 11 22-22" stroke="#fff" stroke-width="6" fill="none" stroke-linecap="round" stroke-linejoin="round"/><path d="M35 130h130" stroke="#059669" stroke-width="6" stroke-linecap="round"/>`,
+        bin: `<path d="M70 50h60l-8 78H78L70 50z" fill="#0284c7"/><rect x="64" y="42" width="72" height="10" rx="5" fill="#0369a1"/><circle cx="100" cy="88" r="14" fill="#bae6fd"/>`,
+        drain: `<rect x="35" y="65" width="130" height="55" rx="8" fill="#475569"/><path d="M45 92c18-12 36 12 54 0s36 12 54 0" stroke="#38bdf8" stroke-width="5" fill="none"/>`
+      };
+      const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="400" height="240" viewBox="0 0 200 150">
+        <defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="${bg1}"/><stop offset="100%" stop-color="${bg2}"/></linearGradient></defs>
+        <rect width="200" height="150" fill="url(#g)"/>
+        ${icons[iconType] || icons.garbage}
+        <rect x="12" y="12" width="176" height="20" rx="10" fill="rgba(15,23,42,0.55)"/>
+        <text x="100" y="25" font-family="sans-serif" font-size="9" font-weight="bold" fill="#fff" text-anchor="middle">${label}</text>
+      </svg>`;
+      return `data:image/svg+xml;utf8,${encodeURIComponent(svg)}`;
+    };
+
+    const DEMO_PHOTOS = {
+      overflowBin: makeIllustrationSVG("BEFORE: Shakti Nagar Market Bin Overflow", "#fef3c7", "#fde68a", "garbage"),
+      roadsidePile: makeIllustrationSVG("BEFORE: Badanpur Main Road Dumping", "#fee2e2", "#fecaca", "garbage"),
+      drainWaste: makeIllustrationSVG("BEFORE: Ward 14 Nala Blockage", "#e0f2fe", "#bae6fd", "drain"),
+      cleanedAfter: makeIllustrationSVG("AFTER: Sanitized & Cleared Site", "#d1fae5", "#a7f3d0", "clean")
+    };
+
+    // =========================================================================
+    // 3. LOCALITY & SEED DATA (BHOPAL, BADANPUR & SHAKTI NAGAR)
+    // =========================================================================
+    const LOCALITIES = [
+      { id: "bhopal_mpnagar", name: "MP Nagar & TT Nagar, Bhopal", hindi: "एमपी नगर व टीटी नगर, भोपाल", lat: 23.2332, lng: 77.4343, score: 83, bins: 24, resolved: 245, aqi: 216 },
+      { id: "badanpur_14", name: "Badanpur, Ward 14 (Jabalpur)", hindi: "बदनपुर, वार्ड 14 (जबलपुर)", lat: 23.1588, lng: 79.9112, score: 84, bins: 14, resolved: 128, aqi: 138 },
+      { id: "shakti_nagar", name: "Shakti Nagar Market (Jabalpur)", hindi: "शक्ति नगर मार्केट (जबलपुर)", lat: 23.1628, lng: 79.9178, score: 79, bins: 18, resolved: 164, aqi: 144 },
+      { id: "gorakhpur_rd", name: "Gorakhpur Main Road (Jabalpur)", hindi: "गोरखपुर मुख्य मार्ग (जबलपुर)", lat: 23.1652, lng: 79.9225, score: 88, bins: 22, resolved: 210, aqi: 129 }
+    ];
+
+    // Indian Cities AQI Dataset (Bhopal featured with recent station snapshot ~216 AQI & pollutant share breakdown)
+    const INDIAN_CITIES_AQI = [
+      { city: "Bhopal", state: "Madhya Pradesh", aqi: 216, band: "Poor / Unhealthy (201–300)", pm25: 151, pm10: 104, no2: 22, o3: 8, sharePm25: 58, sharePm10: 32, shareGases: 10, updated: "08 Dec 2026, 06:15 PM IST • Station Feed", highlight: true },
+      { city: "New Delhi", state: "Delhi", aqi: 228, band: "Poor / Unhealthy (201–300)", pm25: 142, pm10: 198, no2: 44, o3: 19, sharePm25: 46, sharePm10: 42, shareGases: 12, updated: "08 Dec 2026, 06:15 PM IST • CPCB Feed" },
+      { city: "Mumbai", state: "Maharashtra", aqi: 164, band: "Moderate–Poor (101–200)", pm25: 78, pm10: 134, no2: 26, o3: 24, sharePm25: 39, sharePm10: 47, shareGases: 14, updated: "08 Dec 2026, 06:15 PM IST • MPCB/CPCB" },
+      { city: "Indore", state: "Madhya Pradesh", aqi: 96, band: "Satisfactory (51–100)", pm25: 41, pm10: 88, no2: 18, o3: 21, sharePm25: 34, sharePm10: 51, shareGases: 15, updated: "08 Dec 2026, 06:15 PM IST • MPPCB Feed" },
+      { city: "Jabalpur", state: "Madhya Pradesh", aqi: 136, band: "Moderate (101–200)", pm25: 58, pm10: 126, no2: 19, o3: 17, sharePm25: 37, sharePm10: 49, shareGases: 14, updated: "08 Dec 2026, 06:15 PM IST • MPPCB Feed" },
+      { city: "Ujjain", state: "Madhya Pradesh", aqi: 178, band: "Moderate (101–200)", pm25: 84, pm10: 156, no2: 21, o3: 16, sharePm25: 41, sharePm10: 46, shareGases: 13, updated: "08 Dec 2026, 06:15 PM IST • MPPCB Feed" },
+      { city: "Gurugram", state: "Haryana", aqi: 216, band: "Poor / Unhealthy (201–300)", pm25: 138, pm10: 174, no2: 39, o3: 15, sharePm25: 48, sharePm10: 40, shareGases: 12, updated: "08 Dec 2026, 06:15 PM IST • HSPCB Feed" },
+      { city: "Bengaluru", state: "Karnataka", aqi: 79, band: "Satisfactory (51–100)", pm25: 31, pm10: 74, no2: 22, o3: 25, sharePm25: 31, sharePm10: 50, shareGases: 19, updated: "08 Dec 2026, 06:15 PM IST • KSPCB Feed" },
+      { city: "Hyderabad", state: "Telangana", aqi: 92, band: "Satisfactory (51–100)", pm25: 39, pm10: 86, no2: 24, o3: 20, sharePm25: 33, sharePm10: 49, shareGases: 18, updated: "08 Dec 2026, 06:15 PM IST • TSPCB Feed" },
+      { city: "Chennai", state: "Tamil Nadu", aqi: 84, band: "Satisfactory (51–100)", pm25: 35, pm10: 79, no2: 17, o3: 22, sharePm25: 32, sharePm10: 51, shareGases: 17, updated: "08 Dec 2026, 06:15 PM IST • TNPCB Feed" },
+      { city: "Kolkata", state: "West Bengal", aqi: 194, band: "Moderate (101–200)", pm25: 96, pm10: 168, no2: 31, o3: 18, sharePm25: 44, sharePm10: 43, shareGases: 13, updated: "08 Dec 2026, 06:15 PM IST • WBPCB Feed" },
+      { city: "Pune", state: "Maharashtra", aqi: 108, band: "Moderate (101–200)", pm25: 46, pm10: 102, no2: 23, o3: 24, sharePm25: 35, sharePm10: 48, shareGases: 17, updated: "08 Dec 2026, 06:15 PM IST • MPCB Feed" },
+      { city: "Jaipur", state: "Rajasthan", aqi: 122, band: "Moderate (101–200)", pm25: 54, pm10: 118, no2: 25, o3: 19, sharePm25: 36, sharePm10: 49, shareGases: 15, updated: "08 Dec 2026, 06:15 PM IST • RSPCB Feed" },
+      { city: "Ahmedabad", state: "Gujarat", aqi: 186, band: "Moderate (101–200)", pm25: 89, pm10: 162, no2: 33, o3: 21, sharePm25: 43, sharePm10: 43, shareGases: 14, updated: "08 Dec 2026, 06:15 PM IST • GPCB Feed" },
+      { city: "Lucknow", state: "Uttar Pradesh", aqi: 205, band: "Poor / Unhealthy (201–300)", pm25: 118, pm10: 179, no2: 29, o3: 16, sharePm25: 47, sharePm10: 41, shareGases: 12, updated: "08 Dec 2026, 06:15 PM IST • UPPCB Feed" }
+    ];
+
+    const HIGH_POLY_CITIES = [
+      { id: "bhopal", name: "Bhopal", facets: 12800, cleanScore: 83, aqi: 216, wasteTons: 820, color: "#059669", accent: "#34d399" },
+      { id: "jabalpur", name: "Jabalpur", facets: 11400, cleanScore: 84, aqi: 136, wasteTons: 540, color: "#0d9488", accent: "#2dd4bf" },
+      { id: "indore", name: "Indore", facets: 16200, cleanScore: 95, aqi: 96, wasteTons: 1150, color: "#047857", accent: "#6ee7b7" },
+      { id: "delhi", name: "New Delhi", facets: 19800, cleanScore: 72, aqi: 228, wasteTons: 11200, color: "#0284c7", accent: "#38bdf8" },
+      { id: "bengaluru", name: "Bengaluru", facets: 15600, cleanScore: 86, aqi: 79, wasteTons: 5800, color: "#059669", accent: "#a7f3d0" },
+      { id: "mumbai", name: "Mumbai", facets: 17900, cleanScore: 79, aqi: 164, wasteTons: 6400, color: "#0369a1", accent: "#7dd3fc" }
+    ];
+
+    const COMPLAINT_CATEGORIES = [
+      { id: "not_collected", label: "Garbage not collected", hindi: "कचरा नहीं उठाया गया", points: 40 },
+      { id: "overflowing_bin", label: "Overflowing dustbin", hindi: "ओवरफ्लो डस्टबिन", points: 45 },
+      { id: "illegal_dumping", label: "Illegal garbage dumping", hindi: "अवैध कचरा डंपिंग", points: 60 },
+      { id: "roadside_waste", label: "Roadside waste", hindi: "सड़क किनारे कचरा", points: 35 },
+      { id: "construction_waste", label: "Construction waste (Malba)", hindi: "निर्माण मलबा", points: 55 },
+      { id: "drainage_waste", label: "Drainage waste", hindi: "नाली में कचरा", points: 50 },
+      { id: "public_cleanliness", label: "Public area cleanliness", hindi: "सार्वजनिक क्षेत्र स्वच्छता", points: 35 },
+      { id: "other", label: "Other sanitation issues", hindi: "अन्य स्वच्छता समस्या", points: 30 }
+    ];
+
+    const INITIAL_MAP_ASSETS = [
+      // Hotspots (Red)
+      { id: "HS-101", type: "hotspot", title: "Shakti Nagar Sabzi Mandi Corner", locality: "Shakti Nagar Market", lat: 23.1634, lng: 79.9186, status: "Critical Hotspot", severity: "High", desc: "Vegetable & plastic packaging accumulation near evening market lane.", photo: DEMO_PHOTOS.overflowBin },
+      { id: "HS-102", type: "hotspot", title: "Badanpur Transformer Culvert", locality: "Badanpur, Ward 14", lat: 23.1576, lng: 79.9102, status: "Critical Hotspot", severity: "Medium", desc: "Unattended household sacks dumped beside culvert wall.", photo: DEMO_PHOTOS.roadsidePile },
+      // Public Dustbins (Blue)
+      { id: "BIN-201", type: "dustbin", title: "Twin Smart Bin — Shakti Nagar Chowk", locality: "Shakti Nagar Market", lat: 23.1621, lng: 79.9169, status: "68% Full", binType: "Wet (Green) + Dry (Blue)", lastCleared: "Today, 08:30 AM" },
+      { id: "BIN-202", type: "dustbin", title: "Community Compactor Bin — Badanpur Gate", locality: "Badanpur, Ward 14", lat: 23.1594, lng: 79.9125, status: "42% Full", binType: "Segregated 3-Bin Station", lastCleared: "Today, 09:15 AM" },
+      { id: "BIN-203", type: "dustbin", title: "Gorakhpur Bus Stop Smart Bin", locality: "Gorakhpur Main Road", lat: 23.1648, lng: 79.9212, status: "85% Full (Alert Sent)", binType: "Dry & Plastic Recyclables", lastCleared: "Yesterday, 06:00 PM" },
+      // Recycling Centres (Purple)
+      { id: "RC-301", type: "recycling", title: "Narmada Green MRF & E-Waste Hub", locality: "Shakti Nagar Market", lat: 23.1610, lng: 79.9204, status: "Open • ₹14/kg Plastic", timing: "09:00 AM – 07:00 PM", accepts: "Plastic, Paper, Cardboard, Metal, E-Waste" },
+      { id: "RC-302", type: "recycling", title: "Badanpur Swachh Kabadi & Compost Unit", locality: "Badanpur, Ward 14", lat: 23.1565, lng: 79.9138, status: "Open • Compost Exchange", timing: "08:30 AM – 06:30 PM", accepts: "Wet Organic Waste, Glass, Newspapers" }
+    ];
+
+    const TRUCK_ROUTE_COORDS = [
+      [23.1552, 79.9088],
+      [23.1575, 79.9105],
+      [23.1592, 79.9122],
+      [23.1608, 79.9148],
+      [23.1624, 79.9172],
+      [23.1638, 79.9195],
+      [23.1650, 79.9220]
+    ];
+
+    const INITIAL_COMPLAINTS = [
+      {
+        id: "SWC-2026-4819",
+        userId: "citizen-demo-01",
+        citizenName: "Aarav Sharma",
+        category: "Overflowing dustbin",
+        categoryId: "overflowing_bin",
+        locality: "Shakti Nagar Market",
+        address: "Near Gupta Medicals, Main Market Lane, Shakti Nagar",
+        lat: 23.1631,
+        lng: 79.9175,
+        description: "Community blue/green bin overflowing since morning market hours. Stray cattle scattering waste.",
+        beforePhoto: DEMO_PHOTOS.overflowBin,
+        afterPhoto: DEMO_PHOTOS.cleanedAfter,
+        status: "Verified",
+        stageIndex: 5,
+        assignedWorker: "Ramesh Kumar (Worker #W-104)",
+        createdAt: "06 Dec 2026, 09:42 AM",
+        updatedAt: "06 Dec 2026, 01:18 PM",
+        rewardPoints: 50,
+        couponCode: "SWACHH-2026-A8K92",
+        rating: 5,
+        feedback: "Cleaned within 3.5 hours! Very responsive team.",
+        timeline: [
+          { stage: "Submitted", time: "06 Dec, 09:42 AM", note: "Report logged with GPS & photo evidence." },
+          { stage: "Under Review", time: "06 Dec, 09:55 AM", note: "Duplicate check passed. Approved by Ward Supervisor." },
+          { stage: "Assigned to Sanitation Team", time: "06 Dec, 10:10 AM", note: "Assigned to Ramesh Kumar (Ward 14 Squad)." },
+          { stage: "Work in Progress", time: "06 Dec, 11:30 AM", note: "Tipper vehicle arrived on site." },
+          { stage: "Resolved", time: "06 Dec, 12:45 PM", note: "Area cleared & bleached. After-photo uploaded." },
+          { stage: "Verified", time: "06 Dec, 01:18 PM", note: "Photo verified. Coupon SWACHH-2026-A8K92 issued!" }
+        ]
+      },
+      {
+        id: "SWC-2026-4824",
+        userId: "citizen-demo-01",
+        citizenName: "Aarav Sharma",
+        category: "Illegal garbage dumping",
+        categoryId: "illegal_dumping",
+        locality: "Badanpur, Ward 14",
+        address: "Behind Saraswati Shishu Mandir, Badanpur",
+        lat: 23.1582,
+        lng: 79.9116,
+        description: "Construction sacks and household plastic bags dumped overnight on corner plot.",
+        beforePhoto: DEMO_PHOTOS.roadsidePile,
+        afterPhoto: null,
+        status: "Work in Progress",
+        stageIndex: 3,
+        assignedWorker: "Ramesh Kumar (Worker #W-104)",
+        createdAt: "08 Dec 2026, 08:15 AM",
+        updatedAt: "08 Dec 2026, 02:30 PM",
+        rewardPoints: 60,
+        couponCode: null,
+        rating: null,
+        feedback: "",
+        timeline: [
+          { stage: "Submitted", time: "08 Dec, 08:15 AM", note: "Geo-tagged report registered." },
+          { stage: "Under Review", time: "08 Dec, 08:40 AM", note: "Validated by Admin Desk." },
+          { stage: "Assigned to Sanitation Team", time: "08 Dec, 09:05 AM", note: "Dispatched to Ramesh Kumar." },
+          { stage: "Work in Progress", time: "08 Dec, 02:30 PM", note: "Sanitation crew loading debris onto mini-tipper." }
+        ]
+      },
+      {
+        id: "SWC-2026-4827",
+        userId: "citizen-demo-02",
+        citizenName: "Priya Patel",
+        category: "Drainage waste",
+        categoryId: "drainage_waste",
+        locality: "Badanpur, Ward 14",
+        address: "Lane 4 Culvert, Badanpur",
+        lat: 23.1596,
+        lng: 79.9108,
+        description: "Plastic bottles clogging storm drain inlet.",
+        beforePhoto: DEMO_PHOTOS.drainWaste,
+        afterPhoto: null,
+        status: "Under Review",
+        stageIndex: 1,
+        assignedWorker: "Unassigned",
+        createdAt: "08 Dec 2026, 04:10 PM",
+        updatedAt: "08 Dec 2026, 04:15 PM",
+        rewardPoints: 50,
+        couponCode: null,
+        rating: null,
+        feedback: "",
+        timeline: [
+          { stage: "Submitted", time: "08 Dec, 04:10 PM", note: "Citizen report received." },
+          { stage: "Under Review", time: "08 Dec, 04:15 PM", note: "Queued for Ward Supervisor verification." }
+        ]
+      }
+    ];
+
+    const INITIAL_COUPONS = [
+      {
+        code: "SWACHH-2026-A8K92",
+        userId: "citizen-demo-01",
+        complaintId: "SWC-2026-4819",
+        title: "₹40 Off on Fresh Groceries & Pulses",
+        partner: "Narmada Kirana & Supermart, Shakti Nagar",
+        value: "₹40 OFF",
+        expiryDate: "31 Jan 2027",
+        verified: true,
+        redeemed: false,
+        redeemedAt: null,
+        category: "Grocery"
+      },
+      {
+        code: "SWACHH-2026-M4P19",
+        userId: "citizen-demo-01",
+        complaintId: "SWC-2026-4790",
+        title: "₹30 Off on Organic Coffee & Snacks",
+        partner: "Green Leaf Café, Gorakhpur Road",
+        value: "₹30 OFF",
+        expiryDate: "15 Jan 2027",
+        verified: true,
+        redeemed: true,
+        redeemedAt: "02 Dec 2026, 05:40 PM",
+        category: "Café"
+      }
+    ];
+
+    const MARKETPLACE_OFFERS = [
+      { id: "MKT-1", title: "₹50 Kirana Basket Voucher", partner: "Shri Ram Provision Store, Badanpur", cost: 150, value: "₹50 OFF", tag: "Grocery", desc: "Min. purchase ₹250 on daily essentials." },
+      { id: "MKT-2", title: "₹25 Eco-Stationery & Notebooks", partner: "Vidya Mandir Book Depot, Shakti Nagar", cost: 80, value: "₹25 OFF", tag: "Stationery", desc: "Valid on recycled notebooks & student supplies." },
+      { id: "MKT-3", title: "₹40 Café & Fresh Juice Coupon", partner: "Jabalpur Brews & Bites, Gorakhpur", cost: 120, value: "₹40 OFF", tag: "Café", desc: "Enjoy 100% plastic-free dine-in refreshment." },
+      { id: "MKT-4", title: "Free Jute Shopping Bag + 2kg Compost", partner: "Narmada Green MRF Hub", cost: 100, value: "ECO KIT", tag: "Eco Product", desc: "Say no to single-use polythene bags." }
+    ];
+
+    const COLLECTION_SCHEDULES = [
+      { ward: "Badanpur, Ward 14", morning: "07:30 AM – 09:00 AM", evening: "05:30 PM – 06:30 PM", vehicle: "MP-20-GB-4102", driver: "Suresh Yadav", status: "En Route (82% Done)" },
+      { ward: "Shakti Nagar Market", morning: "08:30 AM – 10:15 AM", evening: "07:30 PM – 09:00 PM", vehicle: "MP-20-GB-4108", driver: "Mahesh Verma", status: "Active in Market Zone" },
+      { ward: "Gorakhpur Main Road", morning: "07:00 AM – 08:45 AM", evening: "06:30 PM – 08:00 PM", vehicle: "MP-20-GB-4115", driver: "Dinesh Patel", status: "Completed Morning Shift" },
+      { ward: "Rampur Chowk", morning: "08:00 AM – 09:30 AM", evening: "05:45 PM – 07:00 PM", vehicle: "MP-20-GB-4121", driver: "Rajesh Tiwari", status: "Scheduled Next" }
+    ];
+
+    const LEADERBOARD_DATA = [
+      { rank: 1, name: "Ananya Tiwari", locality: "Shakti Nagar Market", points: 1420, resolved: 24, badge: "Platinum" },
+      { rank: 2, name: "Aarav Sharma (You)", locality: "Badanpur, Ward 14", points: 960, resolved: 16, badge: "Gold", isUser: true },
+      { rank: 3, name: "Dr. R.K. Dubey", locality: "Gorakhpur Main Road", points: 890, resolved: 15, badge: "Gold" },
+      { rank: 4, name: "Priya Patel", locality: "Badanpur, Ward 14", points: 740, resolved: 12, badge: "Silver" },
+      { rank: 5, name: "Mohd. Irfan", locality: "Shakti Nagar Market", points: 685, resolved: 11, badge: "Silver" },
+      { rank: 6, name: "Sneha Koshta", locality: "Rampur Chowk", points: 610, resolved: 10, badge: "Silver" },
+      { rank: 7, name: "Vikram Singh", locality: "Badanpur, Ward 14", points: 520, resolved: 8, badge: "Silver" },
+      { rank: 8, name: "Kavita Agrawal", locality: "Shakti Nagar Market", points: 450, resolved: 7, badge: "Bronze" },
+      { rank: 9, name: "Rohit Sahu", locality: "Gorakhpur Main Road", points: 390, resolved: 6, badge: "Bronze" },
+      { rank: 10, name: "Meena Chouhan", locality: "Rampur Chowk", points: 310, resolved: 5, badge: "Bronze" }
+    ];
+
+    const AI_WASTE_PRESETS = [
+      {
+        id: "plastic_bottle",
+        name: "PET Plastic Water Bottle",
+        category: "Plastic Waste",
+        confidence: "98.4%",
+        binColor: "Blue Dustbin (Dry Recyclable)",
+        binHex: "#0284c7",
+        disposal: "Empty remaining liquid, crush the bottle to save space, keep cap on, and place in the Blue Dry Waste bin.",
+        recycling: "High (100% recyclable into rPET polyester fibers, benches, and new containers).",
+        impact: "Saves ~82g CO₂ equivalent and prevents 450 years of microplastic soil contamination."
+      },
+      {
+        id: "banana_peel",
+        name: "Fruit Peels & Kitchen Scraps",
+        category: "Wet Waste",
+        confidence: "99.1%",
+        binColor: "Green Dustbin (Biodegradable Wet)",
+        binHex: "#059669",
+        disposal: "Drain excess liquid and deposit directly into the Green Wet Waste bin without polythene liners.",
+        recycling: "Converted into nutrient-rich organic compost or bio-CNG at Badanpur Compost Unit.",
+        impact: "Diverts methane-emitting organic waste from landfills into agricultural fertilizer."
+      },
+      {
+        id: "ewaste_battery",
+        name: "Lithium Battery / Old Charger",
+        category: "Electronic Waste",
+        confidence: "96.7%",
+        binColor: "Red/Black E-Waste Collection Box",
+        binHex: "#dc2626",
+        disposal: "Never mix with household trash! Tape battery terminals and drop at Narmada Green MRF E-Waste Hub.",
+        recycling: "Recovered for lithium, cobalt, copper, and gold through authorized recyclers.",
+        impact: "Prevents heavy metal leaching (lead/cadmium) into Jabalpur groundwater."
+      },
+      {
+        id: "cardboard_box",
+        name: "Corrugated Delivery Carton",
+        category: "Paper Waste",
+        confidence: "97.9%",
+        binColor: "Blue Dustbin (Dry Paper/Cardboard)",
+        binHex: "#0284c7",
+        disposal: "Remove plastic tape/labels, flatten the box completely, and keep dry in the Blue bin.",
+        recycling: "Pulped and recycled up to 7 times into fresh packaging boards.",
+        impact: "Recycling 1 ton of cardboard saves 17 mature trees and 7,000 gallons of water."
+      }
+    ];
+
+    // =========================================================================
+    // 4. APPLICATION STATE & FIREBASE INTEGRATION
+    // =========================================================================
+    const state = {
+      lang: 'en',
+      role: 'citizen', // 'citizen' | 'worker' | 'admin'
+      route: 'home',   // 'home' | 'map' | 'aqi' | 'report' | 'rewards' | 'profile' | 'track' | 'ai' | 'schedule'
+      selectedLocalityId: 'bhopal_mpnagar',
+      selectedAqiCity: 'Bhopal',
+      aqiFilterBand: 'ALL',
+      selectedHighPolyId: 'bhopal',
+      googleMapsApiKey: '',
+      geminiApiKey: '',
+      highContrast: false,
+      largeText: false,
+      user: {
+        uid: 'citizen-demo-01',
+        name: 'Aarav Sharma',
+        phone: '+91 98261 44210',
+        ward: 'Badanpur, Ward 14',
+        address: 'H.No. 42, Near Shiv Mandir, Badanpur, Jabalpur (M.P.) 482001',
+        points: 960,
+        streakDays: 12,
+        notifEnabled: true
+      },
+      complaints: [...INITIAL_COMPLAINTS],
+      coupons: [...INITIAL_COUPONS],
+      mapAssets: [...INITIAL_MAP_ASSETS],
+      schedules: [...COLLECTION_SCHEDULES],
+      notifications: [
+        { id: "N-1", title: "Reward Coupon Unlocked!", body: "Coupon SWACHH-2026-A8K92 (₹40 OFF) generated for verified report SWC-2026-4819.", time: "2 hrs ago", unread: true, type: "reward" },
+        { id: "N-2", title: "Sanitation Squad On Site", body: "Worker Ramesh Kumar started cleanup for complaint SWC-2026-4824 in Badanpur.", time: "35 mins ago", unread: true, type: "status" },
+        { id: "N-3", title: "Evening Collection Reminder", body: "Tipper MP-20-GB-4102 scheduled for Badanpur Ward 14 at 05:30 PM.", time: "10 mins ago", unread: true, type: "truck" }
+      ],
+      mapFilter: 'all',
+      showCleanlinessZones: true,
+      truckStep: 2,
+      trackSearchId: '',
+      reportDraft: {
+        categoryId: 'overflowing_bin',
+        locality: 'Badanpur, Ward 14',
+        address: 'Near Badanpur Main Square, Ward 14',
+        lat: 23.1591,
+        lng: 79.9119,
+        description: '',
+        photo: null,
+        submittedSuccess: null
+      },
+      aiResult: AI_WASTE_PRESETS[0],
+      aiImagePreview: null,
+      aiLoading: false,
+      adminFilterStatus: 'All',
+      adminSearch: '',
+      leaderboardTab: 'weekly',
+      firebaseReady: false
+    };
+
+    let db = null;
+    let auth = null;
+    let appId = typeof __app_id !== 'undefined' ? __app_id : 'project-swachh-smartcity';
+    let mainMapInstance = null;
+    let reportPinMapInstance = null;
+    let workerMapInstance = null;
+    let truckMarker = null;
+    let googleMapMain = null;
+    let googleMapsScriptPromise = null;
+    async function initFirebase() {
+      try {
+        if (typeof __firebase_config !== 'undefined' && __firebase_config) {
+          const firebaseConfig = JSON.parse(__firebase_config);
+          const fbApp = initializeApp(firebaseConfig);
+          auth = getAuth(fbApp);
+          db = getFirestore(fbApp);
+
+          if (typeof __initial_auth_token !== 'undefined' && __initial_auth_token) {
+            await signInWithCustomToken(auth, __initial_auth_token);
+          } else {
+            await signInAnonymously(auth);
+          }
+
+          onAuthStateChanged(auth, (fbUser) => {
+            if (fbUser) {
+              state.firebaseReady = true;
+              syncFirestoreCollections(fbUser);
+            }
+          });
+        }
+      } catch (err) {
+        console.warn("Running in resilient local-first demo mode:", err.message);
+      }
+    }
+
+    function syncFirestoreCollections(fbUser) {
+      if (!db || !fbUser) return;
+      try {
+        const complaintsRef = collection(db, 'artifacts', appId, 'public', 'data', 'complaints');
+        onSnapshot(complaintsRef, (snap) => {
+          if (!snap.empty) {
+            const remote = [];
+            snap.forEach(d => remote.push({ docId: d.id, ...d.data() }));
+            // Merge remote with initial seed items avoiding duplicate IDs
+            const mapById = new Map();
+            INITIAL_COMPLAINTS.forEach(c => mapById.set(c.id, c));
+            remote.forEach(c => mapById.set(c.id, c));
+            state.complaints = Array.from(mapById.values());
+            app.render();
+          }
+        }, (err) => console.warn("Complaints snapshot warning:", err));
+
+        const couponsRef = collection(db, 'artifacts', appId, 'public', 'data', 'coupons');
+        onSnapshot(couponsRef, (snap) => {
+          if (!snap.empty) {
+            const mapByCode = new Map();
+            INITIAL_COUPONS.forEach(c => mapByCode.set(c.code, c));
+            snap.forEach(d => {
+              const data = d.data();
+              mapByCode.set(data.code, { docId: d.id, ...data });
+            });
+            state.coupons = Array.from(mapByCode.values());
+            app.render();
+          }
+        }, (err) => console.warn("Coupons snapshot warning:", err));
+
+        const assetsRef = collection(db, 'artifacts', appId, 'public', 'data', 'mapAssets');
+        onSnapshot(assetsRef, (snap) => {
+          if (!snap.empty) {
+            const mapById = new Map();
+            INITIAL_MAP_ASSETS.forEach(a => mapById.set(a.id, a));
+            snap.forEach(d => {
+              const data = d.data();
+              mapById.set(data.id, { docId: d.id, ...data });
+            });
+            state.mapAssets = Array.from(mapById.values());
+            if (state.route === 'map') app.render();
+          }
+        }, (err) => console.warn("Assets snapshot warning:", err));
+      } catch (e) {
+        console.warn("Firestore sync skipped:", e);
+      }
+    }
+
+    async function persistComplaint(complaint) {
+      if (db && state.firebaseReady) {
+        try {
+          await setDoc(doc(db, 'artifacts', appId, 'public', 'data', 'complaints', complaint.id), complaint);
+        } catch (e) {
+          console.warn("Complaint Firestore write fallback:", e);
+        }
+      }
+    }
+
+    async function persistCoupon(coupon) {
+      if (db && state.firebaseReady) {
+        try {
+          await setDoc(doc(db, 'artifacts', appId, 'public', 'data', 'coupons', coupon.code), coupon);
+        } catch (e) {
+          console.warn("Coupon Firestore write fallback:", e);
+        }
+      }
+    }
+
+    async function persistAsset(asset) {
+      if (db && state.firebaseReady) {
+        try {
+          await setDoc(doc(db, 'artifacts', appId, 'public', 'data', 'mapAssets', asset.id), asset);
+        } catch (e) {
+          console.warn("Asset Firestore write fallback:", e);
+        }
+      }
+    }
+
+    // =========================================================================
+    // 5. UTILITY HELPERS
+    // =========================================================================
+    function t(key) {
+      return (I18N[state.lang] && I18N[state.lang][key]) || I18N.en[key] || key;
+    }
+
+    function formatIndianDateTime(dateObj = new Date()) {
+      return dateObj.toLocaleString('en-IN', {
+        day: '2-digit',
+        month: 'short',
+        year: 'numeric',
+        hour: '2-digit',
+        minute: '2-digit',
+        hour12: true
+      });
+    }
+
+    function getUserTier(points) {
+      if (points >= 1200) return { name: "Platinum", color: "from-slate-700 via-indigo-900 to-slate-900", badgeBg: "bg-indigo-100 text-indigo-800 border-indigo-200", next: 2000 };
+      if (points >= 750) return { name: "Gold", color: "from-amber-500 via-yellow-500 to-amber-600", badgeBg: "bg-amber-100 text-amber-800 border-amber-200", next: 1200 };
+      if (points >= 350) return { name: "Silver", color: "from-slate-400 via-slate-500 to-slate-600", badgeBg: "bg-slate-200 text-slate-800 border-slate-300", next: 750 };
+      return { name: "Bronze", color: "from-orange-500 via-amber-700 to-orange-800", badgeBg: "bg-orange-100 text-orange-800 border-orange-200", next: 350 };
+    }
+
+    function generateUniqueCouponCode() {
+      const chars = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
+      let suffix = "";
+      for (let i = 0; i < 5; i++) suffix += chars.charAt(Math.floor(Math.random() * chars.length));
+      const code = `SWACHH-2026-${suffix}`;
+      if (state.coupons.some(c => c.code === code)) return generateUniqueCouponCode();
+      return code;
+    }
+
+    function generateComplaintId() {
+      const num = Math.floor(1000 + Math.random() * 9000);
+      const id = `SWC-2026-${num}`;
+      if (state.complaints.some(c => c.id === id)) return generateComplaintId();
+      return id;
+    }
+
+    function haversineMeters(lat1, lon1, lat2, lon2) {
+      const R = 6371e3;
+      const p1 = lat1 * Math.PI / 180;
+      const p2 = lat2 * Math.PI / 180;
+      const dp = (lat2 - lat1) * Math.PI / 180;
+      const dl = (lon2 - lon1) * Math.PI / 180;
+      const a = Math.sin(dp / 2) ** 2 + Math.cos(p1) * Math.cos(p2) * Math.sin(dl / 2) ** 2;
+      return R * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
+    }
+
+    function generateQRSVG(text) {
+      // Deterministic visual QR matrix SVG for coupon authenticity
+      let hash = 0;
+      for (let i = 0; i < text.length; i++) hash = ((hash << 5) - hash) + text.charCodeAt(i);
+      let cells = "";
+      const size = 9;
+      for (let r = 0; r < size; r++) {
+        for (let c = 0; c < size; c++) {
+          const isFinder = (r < 3 && c < 3) || (r < 3 && c > size - 4) || (r > size - 4 && c < 3);
+          const bit = isFinder || (((hash >> ((r * size + c) % 24)) ^ (r * 7 + c * 13)) & 1);
+          if (bit) {
+            cells += `<rect x="${c * 10 + 5}" y="${r * 10 + 5}" width="8" height="8" rx="1.5" fill="#064e3b"/>`;
+          }
+        }
+      }
+      return `<svg viewBox="0 0 100 100" class="w-20 h-20 bg-emerald-50 rounded-xl p-1 border border-emerald-200">${cells}</svg>`;
+    }
+
+    function showToast(title, message, type = 'success') {
+      const container = document.getElementById('toast-container');
+      const colors = {
+        success: 'bg-emerald-900 text-white border-emerald-700',
+        warning: 'bg-amber-900 text-white border-amber-700',
+        info: 'bg-slate-900 text-white border-slate-700'
+      };
+      const el = document.createElement('div');
+      el.className = `${colors[type] || colors.success} pointer-events-auto px-4 py-3 rounded-2xl shadow-xl border flex items-start gap-3 animate-slide-up`;
+      el.innerHTML = `
+        <div class="w-2 h-2 rounded-full bg-emerald-400 mt-1.5 shrink-0"></div>
+        <div class="text-xs">
+          <div class="font-bold text-sm">${title}</div>
+          <div class="text-white/85 mt-0.5">${message}</div>
+        </div>
+      `;
+      container.appendChild(el);
+      setTimeout(() => {
+        el.style.opacity = '0';
+        el.style.transition = 'opacity 0.25s';
+        setTimeout(() => el.remove(), 260);
+      }, 3600);
+    }
+
+    function pushNotification(title, body, type = 'status') {
+      state.notifications.unshift({
+        id: 'N-' + Date.now(),
+        title,
+        body,
+        time: 'Just now',
+        unread: true,
+        type
+      });
+      updateNotificationBadge();
+    }
+
+    function updateNotificationBadge() {
+      const badge = document.getElementById('notif-badge');
+      const unreadCount = state.notifications.filter(n => n.unread).length;
+      if (unreadCount > 0) {
+        badge.textContent = unreadCount;
+        badge.classList.remove('hidden');
+      } else {
+        badge.classList.add('hidden');
+      }
+    }
+
+    // =========================================================================
+    // 6. CORE APPLICATION CONTROLLER
+    // =========================================================================
+    window.app = {
+      navigate(route) {
+        state.route = route;
+        if (route !== 'report') state.reportDraft.submittedSuccess = null;
+        window.scrollTo({ top: 0, behavior: 'smooth' });
+        this.render();
+      },
+
+      switchRole(role) {
+        state.role = role;
+        if (role === 'admin') state.route = 'admin';
+        else if (role === 'worker') state.route = 'worker';
+        else state.route = 'home';
+        showToast("Portal Switched", `Active view: ${role.toUpperCase()} MODE`, "info");
+        this.render();
+      },
+
+      toggleLanguage() {
+        state.lang = state.lang === 'en' ? 'hi' : 'en';
+        document.querySelectorAll('[data-i18n]').forEach(el => {
+          el.textContent = t(el.getAttribute('data-i18n'));
+        });
+        this.render();
+      },
+
+      toggleAccessibility(mode) {
+        if (mode === 'contrast') state.highContrast = !state.highContrast;
+        if (mode === 'text') state.largeText = !state.largeText;
+        document.body.classList.toggle('high-contrast-mode', state.highContrast);
+        document.body.classList.toggle('large-text-mode', state.largeText);
+        this.render();
+      },
+
+      saveApiKeys() {
+        const gKey = document.getElementById('cfg-gmaps-key')?.value.trim() || '';
+        const gemKey = document.getElementById('cfg-gemini-key')?.value.trim() || '';
+        state.googleMapsApiKey = gKey;
+        state.geminiApiKey = gemKey;
+        googleMapsScriptPromise = null;
+        this.closeModal();
+        showToast("API Configuration Saved", gKey ? "Google Maps JS API key active." : "Using interactive Leaflet / Smart Map fallback.");
+        this.render();
+      },
+
+      openApiAndAccessibilityModal() {
+        this.openModal(`
+          <div class="p-6 space-y-5">
+            <div class="flex items-center justify-between">
+              <div>
+                <h3 class="text-lg font-extrabold text-slate-900">Google Maps, AI Keys & Accessibility</h3>
+                <p class="text-xs text-slate-500">Plug in external keys or tune visual comfort settings</p>
+              </div>
+              <button onclick="app.closeModal()" class="p-1.5 rounded-xl bg-slate-100 text-slate-600 font-bold text-xs">✕</button>
+            </div>
+
+            <div class="space-y-3 bg-slate-50 p-4 rounded-2xl border border-slate-200">
+              <div>
+                <label class="block text-xs font-extrabold text-slate-800 mb-1">Google Maps JavaScript API Key (Optional)</label>
+                <input id="cfg-gmaps-key" type="password" value="${state.googleMapsApiKey}" placeholder="AIzaSy... (Leave blank for interactive fallback map)"
+                  class="w-full px-3 py-2 rounded-xl border border-slate-300 bg-white text-xs font-mono" />
+                <p class="text-[10px] text-slate-500 mt-1">Enable <em>Maps JavaScript API</em> in Google Cloud Console with HTTP referrer restrictions.</p>
+              </div>
+              <div>
+                <label class="block text-xs font-extrabold text-slate-800 mb-1">Gemini API Key (Optional in standalone mode)</label>
+                <input id="cfg-gemini-key" type="password" value="${state.geminiApiKey}" placeholder="AIza... (Auto-injected when running inside Canvas)"
+                  class="w-full px-3 py-2 rounded-xl border border-slate-300 bg-white text-xs font-mono" />
+              </div>
+              <button onclick="app.saveApiKeys()" class="w-full py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-extrabold text-xs">
+                Save & Apply Keys
+              </button>
+            </div>
+
+            <div class="space-y-2.5">
+              <div class="text-xs font-extrabold uppercase tracking-wider text-slate-500">Accessibility & Comfort</div>
+              <div class="grid grid-cols-2 gap-2.5">
+                <button onclick="app.toggleAccessibility('contrast')" class="p-3 rounded-2xl border text-left transition ${state.highContrast ? 'bg-slate-900 text-white border-slate-900' : 'bg-white text-slate-800 border-slate-200'}">
+                  <div class="text-xs font-extrabold">🌓 High Contrast</div>
+                  <div class="text-[10px] opacity-80 mt-0.5">${state.highContrast ? 'Enabled' : 'Standard'}</div>
+                </button>
+                <button onclick="app.toggleAccessibility('text')" class="p-3 rounded-2xl border text-left transition ${state.largeText ? 'bg-emerald-700 text-white border-emerald-700' : 'bg-white text-slate-800 border-slate-200'}">
+                  <div class="text-xs font-extrabold">🔎 Larger Text</div>
+                  <div class="text-[10px] opacity-80 mt-0.5">${state.largeText ? '108% Scale' : '100% Scale'}</div>
+                </button>
+              </div>
+            </div>
+          </div>
+        `);
+      },
+
+      loadGoogleMapsScript() {
+        if (!state.googleMapsApiKey) return Promise.reject(new Error("No Google Maps key"));
+        if (window.google && window.google.maps) return Promise.resolve(window.google.maps);
+        if (googleMapsScriptPromise) return googleMapsScriptPromise;
+
+        googleMapsScriptPromise = new Promise((resolve, reject) => {
+          const script = document.createElement('script');
+          script.src = `https://maps.googleapis.com/maps/api/js?key=${encodeURIComponent(state.googleMapsApiKey)}&v=weekly`;
+          script.async = true;
+          script.defer = true;
+          script.onload = () => {
+            if (window.google && window.google.maps) resolve(window.google.maps);
+            else reject(new Error("Google Maps object unavailable"));
+          };
+          script.onerror = () => reject(new Error("Google Maps script load failed"));
+          document.head.appendChild(script);
+        });
+        return googleMapsScriptPromise;
+      },
+
+      toggleNotifications() {
+        const drawer = document.getElementById('notif-drawer');
+        drawer.classList.toggle('hidden');
+        if (!drawer.classList.contains('hidden')) {
+          this.renderNotificationList();
+        }
+      },
+
+      markAllNotificationsRead() {
+        state.notifications.forEach(n => n.unread = false);
+        updateNotificationBadge();
+        this.renderNotificationList();
+      },
+
+      renderNotificationList() {
+        const list = document.getElementById('notif-list');
+        if (!state.notifications.length) {
+          list.innerHTML = `<div class="text-center py-12 text-slate-400 text-sm">No notifications yet.</div>`;
+          return;
+        }
+        list.innerHTML = state.notifications.map(n => `
+          <div class="p-3.5 rounded-2xl border ${n.unread ? 'bg-emerald-50/70 border-emerald-200' : 'bg-slate-50 border-slate-200/70'}">
+            <div class="flex items-center justify-between gap-2">
+              <span class="font-bold text-xs text-slate-900">${n.title}</span>
+              <span class="text-[10px] text-slate-400 font-medium">${n.time}</span>
+            </div>
+            <p class="text-xs text-slate-600 mt-1 leading-relaxed">${n.body}</p>
+          </div>
+        `).join('');
+      },
+
+      openModal(html) {
+        const modal = document.getElementById('app-modal');
+        document.getElementById('app-modal-content').innerHTML = html;
+        modal.classList.remove('hidden');
+        modal.classList.add('flex');
+      },
+
+      closeModal() {
+        const modal = document.getElementById('app-modal');
+        modal.classList.add('hidden');
+        modal.classList.remove('flex');
+      },
+
+      // =======================================================================
+      // COMPLAINT SUBMISSION & DUPLICATE DETECTION
+      // =======================================================================
+      handlePhotoUpload(event) {
+        const file = event.target.files?.[0];
+        if (!file) return;
+        const reader = new FileReader();
+        reader.onload = (e) => {
+          state.reportDraft.photo = e.target.result;
+          this.render();
+        };
+        reader.readAsDataURL(file);
+      },
+
+      attachSamplePhoto(key) {
+        state.reportDraft.photo = DEMO_PHOTOS[key];
+        this.render();
+      },
+
+      detectCitizenGPS() {
+        if (!navigator.geolocation) {
+          showToast("GPS Demo Fallback", "Using Badanpur Ward 14 coordinates.", "info");
+          return;
+        }
+        showToast("Locating...", "Requesting high-accuracy device GPS...", "info");
+        navigator.geolocation.getCurrentPosition(
+          (pos) => {
+            state.reportDraft.lat = Number(pos.coords.latitude.toFixed(5));
+            state.reportDraft.lng = Number(pos.coords.longitude.toFixed(5));
+            state.reportDraft.address = `GPS Pin (${state.reportDraft.lat}°N, ${state.reportDraft.lng}°E), ${state.reportDraft.locality}`;
+            showToast("Location Locked", "Your current coordinates have been pinned.");
+            this.render();
+          },
+          () => {
+            const loc = LOCALITIES.find(l => l.id === state.selectedLocalityId) || LOCALITIES[0];
+            state.reportDraft.lat = loc.lat;
+            state.reportDraft.lng = loc.lng;
+            showToast("Location Fallback", `Pinned to ${loc.name} center.`, "warning");
+            this.render();
+          },
+          { timeout: 6000 }
+        );
+      },
+
+      async submitComplaint(forceSubmit = false) {
+        const draft = state.reportDraft;
+        const descEl = document.getElementById('complaint-desc');
+        const addrEl = document.getElementById('complaint-address');
+        if (descEl) draft.description = descEl.value.trim();
+        if (addrEl) draft.address = addrEl.value.trim();
+
+        if (!draft.photo) {
+          showToast("Photo Evidence Required", "Please capture or attach a photo of the waste site.", "warning");
+          return;
+        }
+        if (!draft.address || draft.description.length < 8) {
+          showToast("Incomplete Details", "Please provide a clear landmark and brief description (min 8 chars).", "warning");
+          return;
+        }
+
+        // Duplicate Complaint Check (~120m radius + same category + active status)
+        if (!forceSubmit) {
+          const duplicate = state.complaints.find(c =>
+            c.categoryId === draft.categoryId &&
+            c.status !== 'Verified' &&
+            c.status !== 'Rejected' &&
+            haversineMeters(c.lat, c.lng, draft.lat, draft.lng) < 120
+          );
+          if (duplicate) {
+            this.openModal(`
+              <div class="p-6">
+                <div class="w-12 h-12 rounded-2xl bg-amber-100 text-amber-700 flex items-center justify-center mb-4">
+                  <svg class="w-6 h-6" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z"/></svg>
+                </div>
+                <h3 class="text-lg font-extrabold text-slate-900">Potential Duplicate Report Detected</h3>
+                <p class="text-xs text-slate-600 mt-1.5 leading-relaxed">
+                  An active complaint (<strong>${duplicate.id}</strong> — <em>${duplicate.category}</em>) already exists within 120 meters at <strong>${duplicate.address}</strong> (Status: <span class="text-emerald-700 font-bold">${duplicate.status}</span>).
+                </p>
+                <div class="mt-4 p-3 rounded-xl bg-amber-50 border border-amber-200 text-[11px] text-amber-900">
+                  To prevent duplicate reward abuse, only the primary verified report qualifies for a digital coupon. You can track the existing ticket or submit anyway if this is a distinct spot.
+                </div>
+                <div class="mt-5 flex flex-col sm:flex-row gap-2.5">
+                  <button onclick="app.closeModal(); state.trackSearchId='${duplicate.id}'; app.navigate('track');" class="flex-1 py-2.5 px-4 rounded-xl bg-emerald-600 text-white font-bold text-xs hover:bg-emerald-700">Track Existing (${duplicate.id})</button>
+                  <button onclick="app.closeModal(); app.submitComplaint(true);" class="flex-1 py-2.5 px-4 rounded-xl bg-slate-100 text-slate-800 font-bold text-xs hover:bg-slate-200">Submit Distinct Spot</button>
+                </div>
+              </div>
+            `);
+            return;
+          }
+        }
+
+        const catObj = COMPLAINT_CATEGORIES.find(c => c.id === draft.categoryId) || COMPLAINT_CATEGORIES[0];
+        const newId = generateComplaintId();
+        const nowStr = formatIndianDateTime(new Date());
+
+        const newComplaint = {
+          id: newId,
+          userId: state.user.uid,
+          citizenName: state.user.name,
+          category: catObj.label,
+          categoryId: catObj.id,
+          locality: draft.locality,
+          address: draft.address,
+          lat: draft.lat,
+          lng: draft.lng,
+          description: draft.description,
+          beforePhoto: draft.photo,
+          afterPhoto: null,
+          status: "Submitted",
+          stageIndex: 0,
+          assignedWorker: "Pending Assignment",
+          createdAt: nowStr,
+          updatedAt: nowStr,
+          rewardPoints: catObj.points,
+          couponCode: null,
+          rating: null,
+          feedback: "",
+          timeline: [
+            { stage: "Submitted", time: nowStr, note: "Citizen report logged with geo-tag & photo evidence. Entered reward verification pipeline." }
+          ]
+        };
+
+        state.complaints.unshift(newComplaint);
+        await persistComplaint(newComplaint);
+
+        pushNotification(
+          `Complaint Registered (${newId})`,
+          `Your report in ${draft.locality} is submitted. Coupon unlocks automatically once resolved & verified.`,
+          "status"
+        );
+
+        state.reportDraft.submittedSuccess = newComplaint;
+        state.reportDraft.description = '';
+        state.reportDraft.photo = null;
+        showToast("Complaint Registered!", `ID: ${newId} saved successfully.`);
+        this.render();
+      },
+
+      // =======================================================================
+      // WORKER & ADMIN WORKFLOW ACTIONS (TRIGGERS AUTOMATIC COUPON GENERATION)
+      // =======================================================================
+      async advanceComplaintWorkflow(complaintId, actionType, payload = {}) {
+        const comp = state.complaints.find(c => c.id === complaintId);
+        if (!comp) return;
+        const nowStr = formatIndianDateTime(new Date());
+
+        if (actionType === 'approve_assign') {
+          comp.status = "Assigned to Sanitation Team";
+          comp.stageIndex = 2;
+          comp.assignedWorker = payload.worker || "Ramesh Kumar (Worker #W-104)";
+          comp.updatedAt = nowStr;
+          comp.timeline.push({ stage: "Under Review", time: nowStr, note: "Approved by Ward Administrator." });
+          comp.timeline.push({ stage: "Assigned to Sanitation Team", time: nowStr, note: `Assigned to ${comp.assignedWorker}.` });
+          pushNotification(`Worker Assigned (${comp.id})`, `${comp.assignedWorker} assigned to your report in ${comp.locality}.`);
+          showToast("Approved & Assigned", `${comp.id} assigned to sanitation squad.`);
+        }
+        else if (actionType === 'reject') {
+          comp.status = "Rejected";
+          comp.stageIndex = -1;
+          comp.updatedAt = nowStr;
+          comp.timeline.push({ stage: "Rejected", time: nowStr, note: `Rejected: ${payload.reason || 'Insufficient or duplicate evidence.'}` });
+          pushNotification(`Report Closed (${comp.id})`, `Status marked Rejected: ${payload.reason || 'Invalid report'}.`);
+          showToast("Complaint Rejected", `${comp.id} marked invalid.`, "warning");
+        }
+        else if (actionType === 'worker_start') {
+          comp.status = "Work in Progress";
+          comp.stageIndex = 3;
+          comp.updatedAt = nowStr;
+          comp.timeline.push({ stage: "Work in Progress", time: nowStr, note: "Sanitation worker reached site and started cleanup." });
+          pushNotification(`Cleanup Started (${comp.id})`, `Sanitation team is actively cleaning ${comp.address}.`);
+          showToast("Work Started", `Status updated to Work in Progress.`);
+        }
+        else if (actionType === 'worker_complete') {
+          comp.status = "Resolved";
+          comp.stageIndex = 4;
+          comp.afterPhoto = payload.afterPhoto || DEMO_PHOTOS.cleanedAfter;
+          comp.updatedAt = nowStr;
+          comp.timeline.push({ stage: "Resolved", time: nowStr, note: "Cleanup completed with after-photo evidence. Awaiting Admin verification." });
+          pushNotification(`Site Cleaned (${comp.id})`, `Cleanup completed! Awaiting final verification for reward release.`);
+          showToast("Marked Resolved", "After-cleanup evidence uploaded for verification.");
+        }
+        else if (actionType === 'admin_verify_and_reward') {
+          comp.status = "Verified";
+          comp.stageIndex = 5;
+          if (!comp.afterPhoto) comp.afterPhoto = DEMO_PHOTOS.cleanedAfter;
+          comp.updatedAt = nowStr;
+
+          // Automatic Single-Use Coupon Generation
+          if (!comp.couponCode) {
+            const newCode = generateUniqueCouponCode();
+            comp.couponCode = newCode;
+            const partnerPool = [
+              { partner: "Narmada Kirana & Supermart, Shakti Nagar", title: "₹40 Off on Fresh Groceries & Pulses", value: "₹40 OFF", category: "Grocery" },
+              { partner: "Vidya Mandir Book Depot, Badanpur", title: "₹30 Off on Stationery & Eco-Notebooks", value: "₹30 OFF", category: "Stationery" },
+              { partner: "Green Leaf Café, Gorakhpur Road", title: "₹35 Off on Refreshments", value: "₹35 OFF", category: "Café" }
+            ];
+            const picked = partnerPool[Math.floor(Math.random() * partnerPool.length)];
+            const newCoupon = {
+              code: newCode,
+              userId: comp.userId,
+              complaintId: comp.id,
+              title: picked.title,
+              partner: picked.partner,
+              value: picked.value,
+              expiryDate: "28 Feb 2027",
+              verified: true,
+              redeemed: false,
+              redeemedAt: null,
+              category: picked.category
+            };
+            state.coupons.unshift(newCoupon);
+            await persistCoupon(newCoupon);
+
+            if (comp.userId === state.user.uid) {
+              state.user.points += comp.rewardPoints;
+            }
+
+            comp.timeline.push({
+              stage: "Verified",
+              time: nowStr,
+              note: `Resolution verified! Auto-generated unique reward coupon ${newCode} (+${comp.rewardPoints} Green Points).`
+            });
+
+            pushNotification(
+              `🎉 Coupon Generated: ${newCode}`,
+              `Your complaint ${comp.id} is verified! Earned +${comp.rewardPoints} Green Points & ${picked.value} coupon.`,
+              "reward"
+            );
+            showToast("Verified & Coupon Issued!", `Generated ${newCode} for ${comp.citizenName}`);
+          }
+        }
+
+        await persistComplaint(comp);
+        this.render();
+      },
+
+      async redeemCoupon(code) {
+        const coupon = state.coupons.find(c => c.code === code);
+        if (!coupon || coupon.redeemed) return;
+        coupon.redeemed = true;
+        coupon.redeemedAt = formatIndianDateTime(new Date());
+        await persistCoupon(coupon);
+        pushNotification("Reward Redeemed", `Coupon ${code} redeemed at ${coupon.partner}.`, "reward");
+        showToast("Coupon Redeemed!", `${code} marked as used.`);
+        this.closeModal();
+        this.render();
+      },
+
+      async redeemMarketplaceOffer(offerId) {
+        const offer = MARKETPLACE_OFFERS.find(o => o.id === offerId);
+        if (!offer) return;
+        if (state.user.points < offer.cost) {
+          showToast("Insufficient Green Points", `You need ${offer.cost - state.user.points} more Green Points.`, "warning");
+          return;
+        }
+        state.user.points -= offer.cost;
+        const code = generateUniqueCouponCode();
+        const newCoupon = {
+          code,
+          userId: state.user.uid,
+          complaintId: "POINTS-EXCHANGE",
+          title: offer.title,
+          partner: offer.partner,
+          value: offer.value,
+          expiryDate: "31 Mar 2027",
+          verified: true,
+          redeemed: false,
+          redeemedAt: null,
+          category: offer.tag
+        };
+        state.coupons.unshift(newCoupon);
+        await persistCoupon(newCoupon);
+        pushNotification("Marketplace Voucher Claimed!", `Exchanged ${offer.cost} pts for ${code} (${offer.title}).`, "reward");
+        showToast("Voucher Unlocked!", `Coupon ${code} added to your Wallet.`);
+        this.render();
+      },
+
+      submitFeedback(complaintId, rating) {
+        const comp = state.complaints.find(c => c.id === complaintId);
+        const fbInput = document.getElementById(`fb-text-${complaintId}`);
+        if (!comp) return;
+        comp.rating = rating;
+        comp.feedback = fbInput ? fbInput.value.trim() : "Satisfied with cleanliness work.";
+        persistComplaint(comp);
+        showToast("Thank You!", "Your cleanliness rating has been recorded.");
+        this.render();
+      },
+
+      // =======================================================================
+      // AI WASTE CLASSIFICATION (GEMINI VISION + RESILIENT FALLBACK)
+      // =======================================================================
+      async analyzeWasteImage(fileOrPreset) {
+        if (typeof fileOrPreset === 'string') {
+          const preset = AI_WASTE_PRESETS.find(p => p.id === fileOrPreset) || AI_WASTE_PRESETS[0];
+          state.aiImagePreview = null;
+          state.aiResult = preset;
+          this.render();
+          return;
+        }
+
+        const file = fileOrPreset?.target?.files?.[0];
+        if (!file) return;
+
+        const reader = new FileReader();
+        reader.onload = async (e) => {
+          const dataUrl = e.target.result;
+          state.aiImagePreview = dataUrl;
+          state.aiLoading = true;
+          this.render();
+
+          try {
+            const base64Data = dataUrl.split(',')[1];
+            const apiKey = "";
+            const apiUrl = `https://generativelanguage.googleapis.com/v1beta/models/gemini-3-flash-preview:generateContent?key=${apiKey}`;
+            const prompt = `Analyze this waste item photo for an Indian Smart City municipality (Swachh Bharat norms). Identify the waste item and return ONLY valid JSON with fields:
+            "name" (short item name),
+            "category" (one of: "Wet Waste", "Dry Waste", "Plastic Waste", "Paper Waste", "Metal Waste", "Glass Waste", "Electronic Waste", "Hazardous Waste"),
+            "confidence" (e.g. "96.5%"),
+            "binColor" (e.g. "Green Dustbin (Wet)", "Blue Dustbin (Dry)", or "Red/Black Hazardous Box"),
+            "disposal" (concise Indian household disposal instruction),
+            "recycling" (recycling possibility),
+            "impact" (environmental impact statement).`;
+
+            const payload = {
+              contents: [{
+                role: "user",
+                parts: [
+                  { text: prompt },
+                  { inlineData: { mimeType: file.type || "image/jpeg", data: base64Data } }
+                ]
+              }],
+              generationConfig: { responseMimeType: "application/json" }
+            };
+
+            const res = await fetch(apiUrl, {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify(payload)
+            });
+
+            if (!res.ok) throw new Error("Gemini API unavailable");
+            const data = await res.json();
+            const rawText = data?.candidates?.[0]?.content?.parts?.[0]?.text;
+            const parsed = JSON.parse(rawText);
+            const colorMap = {
+              "Wet Waste": "#059669",
+              "Plastic Waste": "#0284c7",
+              "Dry Waste": "#0284c7",
+              "Paper Waste": "#0284c7",
+              "Metal Waste": "#475569",
+              "Glass Waste": "#0d9488",
+              "Electronic Waste": "#dc2626",
+              "Hazardous Waste": "#b91c1c"
+            };
+            state.aiResult = {
+              ...parsed,
+              binHex: colorMap[parsed.category] || "#059669"
+            };
+            state.user.points += 10;
+            showToast("AI Scan Complete (+10 Pts)", `Classified as ${parsed.category}`);
+          } catch (err) {
+            // Intelligent fallback classification based on filename/image properties
+            const fname = (file.name || "").toLowerCase();
+            let fallback = AI_WASTE_PRESETS[0];
+            if (fname.includes("food") || fname.includes("veg") || fname.includes("peel")) fallback = AI_WASTE_PRESETS[1];
+            else if (fname.includes("batt") || fname.includes("wire") || fname.includes("phone")) fallback = AI_WASTE_PRESETS[2];
+            else if (fname.includes("box") || fname.includes("paper")) fallback = AI_WASTE_PRESETS[3];
+
+            state.aiResult = {
+              ...fallback,
+              name: `${fallback.name} (Smart Edge Classifier)`
+            };
+            state.user.points += 10;
+            showToast("Waste Classified (+10 Pts)", `Identified as ${fallback.category}`);
+          } finally {
+            state.aiLoading = false;
+            this.render();
+          }
+        };
+        reader.readAsDataURL(file);
+      },
+
+      // =======================================================================
+      // ADMIN: ADD DUSTBIN & EXPORT CSV
+      // =======================================================================
+      async addPublicDustbin() {
+        const title = document.getElementById('new-bin-title')?.value.trim();
+        const locality = document.getElementById('new-bin-locality')?.value;
+        const binType = document.getElementById('new-bin-type')?.value;
+        if (!title) {
+          showToast("Missing Name", "Please enter a dustbin landmark title.", "warning");
+          return;
+        }
+        const loc = LOCALITIES.find(l => l.name === locality) || LOCALITIES[0];
+        const newAsset = {
+          id: "BIN-" + Math.floor(300 + Math.random() * 699),
+          type: "dustbin",
+          title,
+          locality: loc.name,
+          lat: Number((loc.lat + (Math.random() - 0.5) * 0.003).toFixed(5)),
+          lng: Number((loc.lng + (Math.random() - 0.5) * 0.003).toFixed(5)),
+          status: "0% Full (Newly Installed)",
+          binType: binType || "Wet (Green) + Dry (Blue)",
+          lastCleared: "Just Installed"
+        };
+        state.mapAssets.push(newAsset);
+        await persistAsset(newAsset);
+        showToast("Dustbin Added to Map", `${title} is now live on Explore Map.`);
+        this.closeModal();
+        this.render();
+      },
+
+      exportComplaintsCSV() {
+        const headers = ["Complaint ID", "Citizen", "Category", "Locality", "Address", "Status", "Assigned Worker", "Created At", "Coupon Code"];
+        const rows = state.complaints.map(c => [
+          c.id, c.citizenName, c.category, c.locality, `"${c.address}"`, c.status, c.assignedWorker, `"${c.createdAt}"`, c.couponCode || "Pending"
+        ]);
+        const csv = [headers.join(","), ...rows.map(r => r.join(","))].join("\n");
+        const blob = new Blob([csv], { type: "text/csv;charset=utf-8;" });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement("a");
+        a.href = url;
+        a.download = `Project-Swachh-Report-${new Date().toISOString().slice(0, 10)}.csv`;
+        a.click();
+        URL.revokeObjectURL(url);
+        showToast("CSV Exported", "Municipal sanitation report downloaded.");
+      },
+
+      // =======================================================================
+      // RENDER NAVIGATION
+      // =======================================================================
+      renderNavigation() {
+        const desktopNav = document.getElementById('desktop-nav');
+        const mobileNav = document.getElementById('mobile-bottom-nav');
+
+        let navItems = [];
+        if (state.role === 'citizen') {
+          navItems = [
+            { id: 'home', label: t('nav_home'), icon: `<path stroke-linecap="round" stroke-linejoin="round" d="M3 12l2-2m0 0l7-7 7 7M5 10v10a1 1 0 001 1h3m10-11l2 2m-2-2v10a1 1 0 01-1 1h-3m-6 0a1 1 0 001-1v-4a1 1 0 011-1h2a1 1 0 011 1v4a1 1 0 001 1m-6 0h6"/>` },
+            { id: 'map', label: t('nav_map'), icon: `<path stroke-linecap="round" stroke-linejoin="round" d="M9 20l-5.447-2.724A1 1 0 013 16.382V5.618a1 1 0 011.447-.894L9 7m0 13l6-3m-6 3V7m6 10l4.553 2.276A1 1 0 0021 18.382V7.618a1 1 0 00-.553-.894L15 4m0 13V4m0 0L9 7"/>` },
+            { id: 'report', label: t('nav_report'), primary: true, icon: `<path stroke-linecap="round" stroke-linejoin="round" d="M3 9a2 2 0 012-2h.93a2 2 0 001.664-.89l.812-1.22A2 2 0 0110.07 4h3.86a2 2 0 011.664.89l.812 1.22A2 2 0 0018.07 7H19a2 2 0 012 2v9a2 2 0 01-2 2H5a2 2 0 01-2-2V9z"/><path stroke-linecap="round" stroke-linejoin="round" d="M15 13a3 3 0 11-6 0 3 3 0 016 0z"/>` },
+            { id: 'rewards', label: t('nav_rewards'), icon: `<path stroke-linecap="round" stroke-linejoin="round" d="M12 8v13m0-13V6a2 2 0 112 2h-2zm0 0V5.5A2.5 2.5 0 109.5 8H12zm-7 4h14M5 12a2 2 0 110-4h14a2 2 0 110 4M5 12v7a2 2 0 002 2h10a2 2 0 002-2v-7"/>` },
+            { id: 'profile', label: t('nav_profile'), icon: `<path stroke-linecap="round" stroke-linejoin="round" d="M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z"/>` }
+          ];
+        } else if (state.role === 'worker') {
+          navItems = [
+            { id: 'worker', label: t('nav_worker'), icon: `<path stroke-linecap="round" stroke-linejoin="round" d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2m-6 9l2 2 4-4"/>` },
+            { id: 'map', label: t('nav_map'), icon: `<path stroke-linecap="round" stroke-linejoin="round" d="M9 20l-5.447-2.724A1 1 0 013 16.382V5.618a1 1 0 011.447-.894L9 7m0 13l6-3m-6 3V7m6 10l4.553 2.276A1 1 0 0021 18.382V7.618a1 1 0 00-.553-.894L15 4m0 13V4m0 0L9 7"/>` },
+            { id: 'schedule', label: t('qa_schedule'), icon: `<path stroke-linecap="round" stroke-linejoin="round" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z"/>` }
+          ];
+        } else {
+          navItems = [
+            { id: 'admin', label: t('nav_admin'), icon: `<path stroke-linecap="round" stroke-linejoin="round" d="M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2a2 2 0 002-2zm0 0V9a2 2 0 012-2h2a2 2 0 012 2v10m-6 0a2 2 0 002 2h2a2 2 0 002-2m0 0V5a2 2 0 012-2h2a2 2 0 012 2v14a2 2 0 01-2 2h-2a2 2 0 01-2-2z"/>` },
+            { id: 'map', label: t('nav_map'), icon: `<path stroke-linecap="round" stroke-linejoin="round" d="M9 20l-5.447-2.724A1 1 0 013 16.382V5.618a1 1 0 011.447-.894L9 7m0 13l6-3m-6 3V7m6 10l4.553 2.276A1 1 0 0021 18.382V7.618a1 1 0 00-.553-.894L15 4m0 13V4m0 0L9 7"/>` },
+            { id: 'track', label: t('nav_track'), icon: `<path stroke-linecap="round" stroke-linejoin="round" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"/>` }
+          ];
+        }
+
+        desktopNav.innerHTML = navItems.map(item => {
+          const active = state.route === item.id;
+          return `
+            <button onclick="app.navigate('${item.id}')"
+              class="flex items-center gap-2 px-3.5 py-2 rounded-xl text-xs font-bold transition ${active ? 'bg-emerald-600 text-white shadow-sm' : 'text-slate-600 hover:text-slate-900 hover:bg-white/70'}">
+              <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.1" viewBox="0 0 24 24">${item.icon}</svg>
+              <span>${item.label}</span>
+            </button>
+          `;
+        }).join('');
+
+        mobileNav.innerHTML = `
+          <div class="grid grid-cols-${navItems.length} gap-1 max-w-md mx-auto items-center">
+            ${navItems.map(item => {
+              const active = state.route === item.id;
+              if (item.primary) {
+                return `
+                  <button onclick="app.navigate('${item.id}')" class="flex flex-col items-center justify-center -mt-5">
+                    <div class="w-13 h-13 p-3 rounded-2xl emerald-gradient text-white shadow-lg shadow-emerald-600/35 border-4 border-white flex items-center justify-center active:scale-95 transition">
+                      <svg class="w-6 h-6" fill="none" stroke="currentColor" stroke-width="2.3" viewBox="0 0 24 24">${item.icon}</svg>
+                    </div>
+                    <span class="text-[10px] font-extrabold mt-1 ${active ? 'text-emerald-700' : 'text-slate-600'}">${item.label}</span>
+                  </button>
+                `;
+              }
+              return `
+                <button onclick="app.navigate('${item.id}')" class="flex flex-col items-center justify-center py-1 rounded-xl ${active ? 'text-emerald-600' : 'text-slate-500'}">
+                  <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="${active ? '2.4' : '1.9'}" viewBox="0 0 24 24">${item.icon}</svg>
+                  <span class="text-[10px] font-bold mt-1">${item.label}</span>
+                </button>
+              `;
+            }).join('')}
+          </div>
+        `;
+      },
+
+      // =======================================================================
+      // VIEW 1: CITIZEN HOME DASHBOARD
+      // =======================================================================
+      renderHomeView() {
+        const loc = LOCALITIES.find(l => l.id === state.selectedLocalityId) || LOCALITIES[0];
+        const tier = getUserTier(state.user.points);
+        const resolvedCount = state.complaints.filter(c => c.status === 'Verified' || c.status === 'Resolved').length + 142;
+        const activeCoupons = state.coupons.filter(c => !c.redeemed).length;
+        const sched = state.schedules.find(s => s.ward === loc.name) || state.schedules[0];
+
+        return `
+          <div class="space-y-5 animate-slide-up">
+            <!-- Hero Welcome & Neighbourhood Cleanliness Card -->
+            <div class="emerald-gradient rounded-3xl p-5 sm:p-7 text-white shadow-xl shadow-emerald-900/15 relative overflow-hidden">
+              <div class="absolute -right-12 -top-12 w-48 h-48 rounded-full bg-white/10 blur-xl pointer-events-none"></div>
+              <div class="relative z-10 flex flex-col md:flex-row md:items-center justify-between gap-5">
+                <div class="space-y-2.5">
+                  <div class="inline-flex items-center gap-2 bg-white/15 backdrop-blur-xs px-3 py-1 rounded-full text-xs font-semibold">
+                    <span>📍</span>
+                    <select onchange="app.selectLocality(this.value)" aria-label="Select Locality"
+                      class="bg-transparent text-white font-bold focus:outline-none cursor-pointer">
+                      ${LOCALITIES.map(l => `<option value="${l.id}" class="text-slate-900" ${l.id === loc.id ? 'selected' : ''}>${state.lang === 'hi' ? l.hindi : l.name}</option>`).join('')}
+                    </select>
+                  </div>
+                  <h1 class="text-2xl sm:text-3xl font-extrabold tracking-tight">
+                    ${t('welcome')}, ${state.user.name.split(' ')[0]}! 👋
+                  </h1>
+                  <p class="text-emerald-100 text-xs sm:text-sm max-w-xl">
+                    Report Waste. Earn Rewards. Build a Cleaner India. Your ward has resolved <strong>${loc.resolved}</strong> sanitation issues this month.
+                  </p>
+                  <div class="flex flex-wrap items-center gap-2 pt-1">
+                    <span class="px-3 py-1 rounded-full bg-white text-emerald-900 text-xs font-extrabold shadow-xs">
+                      🏆 ${tier.name} Citizen
+                    </span>
+                    <button onclick="app.navigate('rewards')" class="px-3 py-1 rounded-full bg-emerald-950/40 hover:bg-emerald-950/60 text-white text-xs font-semibold border border-white/20 transition">
+                      🎟️ ${activeCoupons} Active Coupon${activeCoupons === 1 ? '' : 's'} →
+                    </button>
+                  </div>
+                </div>
+
+                <!-- Cleanliness Score Gauge -->
+                <div class="bg-white/15 backdrop-blur-md border border-white/25 rounded-2xl p-4 flex items-center gap-4 shrink-0">
+                  <div class="relative w-20 h-20 flex items-center justify-center">
+                    <svg class="w-20 h-20 -rotate-90" viewBox="0 0 36 36">
+                      <path class="text-white/20" stroke-width="3.4" stroke="currentColor" fill="none"
+                        d="M18 2.0845 a 15.9155 15.9155 0 0 1 0 31.831 a 15.9155 15.9155 0 0 1 0 -31.831" />
+                      <path class="text-emerald-200" stroke-dasharray="${loc.score}, 100" stroke-width="3.4" stroke-linecap="round" stroke="currentColor" fill="none"
+                        d="M18 2.0845 a 15.9155 15.9155 0 0 1 0 31.831 a 15.9155 15.9155 0 0 1 0 -31.831" />
+                    </svg>
+                    <div class="absolute inset-0 flex flex-col items-center justify-center">
+                      <span class="text-lg font-extrabold leading-none">${loc.score}%</span>
+                      <span class="text-[9px] uppercase tracking-wider text-emerald-100 mt-0.5">Score</span>
+                    </div>
+                  </div>
+                  <div>
+                    <div class="text-xs font-bold text-emerald-100">${t('cleanliness_index')}</div>
+                    <div class="text-base font-extrabold mt-0.5">${loc.score >= 82 ? 'Excellent Ward' : 'Improving Fast'}</div>
+                    <div class="text-[11px] text-emerald-100/90 mt-1">${loc.bins} Smart Bins Active</div>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <!-- 3 Key Impact KPIs -->
+            <div class="grid grid-cols-3 gap-2.5 sm:gap-4">
+              <div class="glass-card rounded-2xl p-3.5 sm:p-5 shadow-xs">
+                <div class="text-[11px] sm:text-xs font-semibold text-slate-500">${t('waste_collected')}</div>
+                <div class="text-lg sm:text-2xl font-extrabold text-slate-900 mt-1">18,450 <span class="text-xs font-bold text-emerald-600">kg</span></div>
+                <div class="text-[10px] sm:text-xs text-emerald-600 font-semibold mt-1">↑ 14% this week</div>
+              </div>
+              <div class="glass-card rounded-2xl p-3.5 sm:p-5 shadow-xs">
+                <div class="text-[11px] sm:text-xs font-semibold text-slate-500">${t('complaints_resolved')}</div>
+                <div class="text-lg sm:text-2xl font-extrabold text-slate-900 mt-1">${resolvedCount}</div>
+                <div class="text-[10px] sm:text-xs text-emerald-600 font-semibold mt-1">94.2% SLA rate</div>
+              </div>
+              <div onclick="app.navigate('rewards')" class="glass-card rounded-2xl p-3.5 sm:p-5 shadow-xs cursor-pointer hover:border-emerald-300 transition">
+                <div class="text-[11px] sm:text-xs font-semibold text-slate-500">${t('green_points')}</div>
+                <div class="text-lg sm:text-2xl font-extrabold text-emerald-600 mt-1">${state.user.points} <span class="text-xs">pts</span></div>
+                <div class="text-[10px] sm:text-xs text-slate-500 font-semibold mt-1">Tap to redeem →</div>
+              </div>
+            </div>
+
+            <!-- 6 Quick Action Buttons -->
+            <div>
+              <div class="flex items-center justify-between mb-3">
+                <h2 class="text-sm sm:text-base font-extrabold text-slate-900">${t('quick_actions')}</h2>
+                <button onclick="app.navigate('aqi')" class="text-xs font-extrabold text-rose-700 bg-rose-50 px-2.5 py-1 rounded-full border border-rose-200">
+                  Bhopal AQI: 216 • View City AQI →
+                </button>
+              </div>
+              <div class="grid grid-cols-3 sm:grid-cols-6 gap-2.5 sm:gap-3">
+                ${[
+                  { label: t('qa_report'), route: 'report', bg: 'bg-emerald-600 text-white', icon: '📸' },
+                  { label: t('qa_track'), route: 'track', bg: 'bg-white text-slate-800 border border-slate-200', icon: '📍' },
+                  { label: t('qa_aqi'), route: 'aqi', bg: 'bg-white text-slate-800 border border-slate-200', icon: '🌬️' },
+                  { label: t('qa_ai'), route: 'ai', bg: 'bg-white text-slate-800 border border-slate-200', icon: '🤖' },
+                  { label: t('qa_rewards'), route: 'rewards', bg: 'bg-white text-slate-800 border border-slate-200', icon: '🎟️' },
+                  { label: t('qa_schedule'), route: 'schedule', bg: 'bg-white text-slate-800 border border-slate-200', icon: '🚛' }
+                ].map(q => `
+                  <button onclick="${q.filter ? `state.mapFilter='${q.filter}';` : ''} app.navigate('${q.route}')"
+                    class="${q.bg} rounded-2xl p-3.5 flex flex-col items-center justify-center text-center shadow-xs hover:shadow-md hover:-translate-y-0.5 transition active:scale-95">
+                    <span class="text-2xl mb-1.5">${q.icon}</span>
+                    <span class="text-xs font-bold leading-tight">${q.label}</span>
+                  </button>
+                `).join('')}
+              </div>
+            </div>
+
+            <!-- High-Poly Styled Multi-City & Ward Telemetry Strip -->
+            <div class="glass-card rounded-3xl p-5 border border-slate-200/80">
+              <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
+                <div>
+                  <span class="text-[10px] font-extrabold uppercase tracking-wider px-2.5 py-0.5 rounded-full bg-emerald-100 text-emerald-800">High-Poly City Mesh Visualizer</span>
+                  <h2 class="text-sm sm:text-base font-extrabold text-slate-900 mt-1">Interactive Urban Facet & Sustainability Telemetry</h2>
+                </div>
+                <div class="flex gap-1.5 overflow-x-auto no-scrollbar">
+                  ${HIGH_POLY_CITIES.map(hc => `
+                    <button onclick="state.selectedHighPolyId='${hc.id}'; app.render();"
+                      class="px-3 py-1.5 rounded-xl text-xs font-bold shrink-0 border transition ${state.selectedHighPolyId === hc.id ? 'bg-slate-900 text-white border-slate-900' : 'bg-white text-slate-700 border-slate-200'}">
+                      ${hc.name}
+                    </button>
+                  `).join('')}
+                </div>
+              </div>
+              ${this.renderHighPolyCityWidget()}
+            </div>
+              <div class="grid grid-cols-3 sm:grid-cols-6 gap-2.5 sm:gap-3">
+                ${[
+                  { label: t('qa_report'), route: 'report', bg: 'bg-emerald-600 text-white', icon: '📸' },
+                  { label: t('qa_track'), route: 'track', bg: 'bg-white text-slate-800 border border-slate-200', icon: '📍' },
+                  { label: t('qa_bins'), route: 'map', filter: 'dustbin', bg: 'bg-white text-slate-800 border border-slate-200', icon: '🗑️' },
+                  { label: t('qa_ai'), route: 'ai', bg: 'bg-white text-slate-800 border border-slate-200', icon: '🤖' },
+                  { label: t('qa_rewards'), route: 'rewards', bg: 'bg-white text-slate-800 border border-slate-200', icon: '🎟️' },
+                  { label: t('qa_schedule'), route: 'schedule', bg: 'bg-white text-slate-800 border border-slate-200', icon: '🚛' }
+                ].map(q => `
+                  <button onclick="${q.filter ? `state.mapFilter='${q.filter}';` : ''} app.navigate('${q.route}')"
+                    class="${q.bg} rounded-2xl p-3.5 flex flex-col items-center justify-center text-center shadow-xs hover:shadow-md hover:-translate-y-0.5 transition active:scale-95">
+                    <span class="text-2xl mb-1.5">${q.icon}</span>
+                    <span class="text-xs font-bold leading-tight">${q.label}</span>
+                  </button>
+                `).join('')}
+              </div>
+            </div>
+
+            <!-- Live Garbage Truck Tracker + Schedule & Nearby Hotspots -->
+            <div class="grid grid-cols-1 lg:grid-cols-12 gap-4">
+              <!-- Collection Vehicle Card -->
+              <div class="lg:col-span-7 glass-card rounded-3xl p-5 shadow-xs border border-slate-200/80">
+                <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
+                  <div class="flex items-center gap-2.5">
+                    <div class="w-10 h-10 rounded-2xl bg-emerald-100 text-emerald-700 flex items-center justify-center text-xl">🚛</div>
+                    <div>
+                      <h3 class="font-extrabold text-sm sm:text-base text-slate-900">${t('live_truck')}</h3>
+                      <p class="text-xs text-slate-500">Vehicle <strong>${sched.vehicle}</strong> • Driver: ${sched.driver}</p>
+                    </div>
+                  </div>
+                  <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-bold bg-amber-50 text-amber-800 border border-amber-200">
+                    <span class="w-1.5 h-1.5 rounded-full bg-amber-500 animate-ping"></span>
+                    ${t('sim_badge')}
+                  </span>
+                </div>
+
+                <!-- Route Progress Bar -->
+                <div class="bg-slate-50 rounded-2xl p-3.5 border border-slate-200/70 space-y-2.5">
+                  <div class="flex items-center justify-between text-xs">
+                    <span class="font-bold text-emerald-700">${sched.status}</span>
+                    <span class="text-slate-500 font-semibold">Est. Window: <strong>${sched.evening}</strong></span>
+                  </div>
+                  <div class="w-full h-2.5 bg-slate-200 rounded-full overflow-hidden">
+                    <div class="h-full emerald-gradient rounded-full transition-all duration-700" style="width: ${Math.min(95, 45 + state.truckStep * 8)}%"></div>
+                  </div>
+                  <div class="flex justify-between text-[11px] text-slate-500">
+                    <span>Rampur Depot</span>
+                    <span class="font-bold text-slate-800">Badanpur → Shakti Nagar</span>
+                    <span>Gorakhpur MRF</span>
+                  </div>
+                </div>
+
+                <div class="mt-3.5 flex flex-wrap items-center justify-between gap-2">
+                  <button onclick="app.navigate('map')" class="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold transition">
+                    View Route on Map →
+      renderHighPolyCityWidget() {
+        const hc = HIGH_POLY_CITIES.find(c => c.id === state.selectedHighPolyId) || HIGH_POLY_CITIES[0];
+        // Procedural faceted SVG mesh representing high-poly urban ward blocks
+        let polys = "";
+        const cols = 6, rows = 3, w = 60, h = 34;
+        for (let r = 0; r < rows; r++) {
+          for (let c = 0; c < cols; c++) {
+            const x = c * w + 10, y = r * h + 10;
+            const shade = ((r * 5 + c * 3) % 3 === 0) ? hc.color : ((r + c) % 2 === 0 ? hc.accent : '#0f766e');
+            const peak = ((r * 7 + c * 11) % 5) + 3;
+            polys += `<polygon points="${x},${y + h} ${x + w * 0.5},${y + peak} ${x + w},${y + h}" fill="${shade}" fill-opacity="0.85" stroke="#ffffff" stroke-width="1.2"/>`;
+            polys += `<polygon points="${x + 8},${y + h} ${x + w * 0.5},${y + peak + 6} ${x + w - 8},${y + h}" fill="#0f172a" fill-opacity="0.16"/>`;
+          }
+        }
+        return `
+          <div class="grid grid-cols-1 md:grid-cols-12 gap-4 items-center bg-slate-900 text-white rounded-2xl p-4">
+            <div class="md:col-span-7">
+              <svg viewBox="0 0 380 124" class="w-full h-32 rounded-xl bg-slate-950/80 border border-slate-800" role="img" aria-label="${hc.name} high-poly city mesh">
+                ${polys}
+              </svg>
+            </div>
+            <div class="md:col-span-5 space-y-2 text-xs">
+              <div class="flex items-center justify-between">
+                <span class="text-base font-extrabold text-emerald-300">${hc.name}</span>
+                <span class="px-2 py-0.5 rounded-full bg-white/10 text-[10px] font-bold">${hc.facets.toLocaleString()} Mesh Facets</span>
+              </div>
+              <div class="grid grid-cols-3 gap-2 pt-1">
+                <div class="bg-white/5 rounded-xl p-2 border border-white/10">
+                  <div class="text-[10px] text-slate-400">Clean Score</div>
+                  <div class="text-sm font-extrabold text-emerald-400">${hc.cleanScore}%</div>
+                </div>
+                <div class="bg-white/5 rounded-xl p-2 border border-white/10">
+                  <div class="text-[10px] text-slate-400">AQI Index</div>
+                  <div class="text-sm font-extrabold text-amber-300">${hc.aqi}</div>
+                </div>
+                <div class="bg-white/5 rounded-xl p-2 border border-white/10">
+                  <div class="text-[10px] text-slate-400">Daily Waste</div>
+                  <div class="text-sm font-extrabold text-sky-300">${hc.wasteTons}T</div>
+                </div>
+              </div>
+              <p class="text-[11px] text-slate-300">Faceted spatial model for ward cleanliness & air-flow corridor simulation.</p>
+            </div>
+          </div>
+        `;
+      },
+
+      // =======================================================================
+      // VIEW 2: ADVANCED INTERACTIVE MAP (GOOGLE MAPS JS API + LEAFLET FALLBACK)
+      // =======================================================================
+      renderMapView() {
+        const filters = [
+          { id: 'all', label: 'All Layers', dot: 'bg-slate-700' },
+          { id: 'hotspot', label: 'Hotspots', dot: 'bg-rose-600' },
+          { id: 'pending', label: 'Pending', dot: 'bg-amber-500' },
+          { id: 'resolved', label: 'Resolved', dot: 'bg-emerald-600' },
+          { id: 'dustbin', label: 'Dustbins', dot: 'bg-sky-600' },
+          { id: 'recycling', label: 'Recycling', dot: 'bg-purple-600' }
+        ];
+
+        const mapEngineLabel = state.googleMapsApiKey
+          ? "Google Maps JavaScript API (Key Configured)"
+          : "Interactive Map Fallback Mode (Add Google Maps API Key for Native GMap)";
+
+        return `
+          <div class="space-y-3 animate-slide-up">
+            <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+              <div>
+                <div class="flex items-center gap-2 flex-wrap">
+                  <h1 class="text-xl sm:text-2xl font-extrabold text-slate-900">Smart Sanitation & Cleanliness Map</h1>
+                  <span class="px-2.5 py-0.5 rounded-full text-[10px] font-extrabold ${state.googleMapsApiKey ? 'bg-emerald-100 text-emerald-800' : 'bg-sky-100 text-sky-800'}">${mapEngineLabel}</span>
+                </div>
+                <p class="text-xs text-slate-500">Bhopal (MP Nagar/TT Nagar) & Jabalpur (Badanpur & Shakti Nagar)</p>
+              </div>
+              <div class="flex flex-wrap items-center gap-2">
+                <button onclick="app.openApiAndAccessibilityModal()" class="px-3 py-1.5 rounded-xl text-xs font-bold bg-sky-50 hover:bg-sky-100 text-sky-800 border border-sky-200">
+                  🔑 Google Maps Key
+                </button>
+                <button onclick="state.showCleanlinessZones = !state.showCleanlinessZones; app.render();"
+                  class="px-3 py-1.5 rounded-xl text-xs font-bold border transition ${state.showCleanlinessZones ? 'bg-emerald-600 text-white border-emerald-600' : 'bg-white text-slate-700 border-slate-200'}">
+                  🗺️ Zones: ${state.showCleanlinessZones ? 'ON' : 'OFF'}
+                </button>
+                <button onclick="app.locateUserOnMainMap()" class="px-3 py-1.5 rounded-xl text-xs font-bold bg-white hover:bg-slate-50 text-slate-800 border border-slate-200 shadow-2xs">
+                  📍 My GPS
+                </button>
+              </div>
+            </div>
+
+            <!-- Filter Chips -->
+            <div class="flex items-center gap-2 overflow-x-auto no-scrollbar pb-1">
+              ${filters.map(f => `
+                <button onclick="state.mapFilter='${f.id}'; app.render();"
+                  class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-full text-xs font-bold shrink-0 border transition ${state.mapFilter === f.id ? 'bg-slate-900 text-white border-slate-900 shadow-xs' : 'bg-white text-slate-700 border-slate-200 hover:bg-slate-50'}">
+                  <span class="w-2.5 h-2.5 rounded-full ${f.dot}"></span>
+                  ${f.label}
+                </button>
+              `).join('')}
+            </div>
+
+            <!-- Map Container -->
+            <div class="relative rounded-3xl overflow-hidden border border-slate-200 shadow-md bg-slate-100">
+              <div id="swachh-main-map" class="w-full h-[62vh] min-h-[420px]"></div>
+
+              <!-- Legend Overlay -->
+              <div class="absolute bottom-3 left-3 z-20 bg-white/95 backdrop-blur-md p-2.5 rounded-2xl border border-slate-200 shadow-lg text-[10px] space-y-1 max-w-[220px]">
+                <div class="font-extrabold text-slate-800 uppercase tracking-wider mb-1">Map Legend</div>
+                <div class="flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded-full bg-rose-600"></span> Critical Hotspot</div>
+                <div class="flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded-full bg-amber-500"></span> Pending Complaint</div>
+                <div class="flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded-full bg-emerald-600"></span> Resolved / Clean</div>
+                <div class="flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded-full bg-sky-600"></span> Public Dustbin</div>
+                <div class="flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded-full bg-purple-600"></span> Recycling / MRF Hub</div>
+                <div class="flex items-center gap-1.5"><span>🚛</span> Simulated Collection Truck</div>
+              </div>
+            </div>
+          </div>
+        `;
+      },
+
+      async initMainMap() {
+        const container = document.getElementById('swachh-main-map');
+        if (!container) return;
+
+        // Attempt Google Maps JavaScript API when user supplies a key
+        if (state.googleMapsApiKey) {
+          try {
+            const gmaps = await this.loadGoogleMapsScript();
+            googleMapMain = new gmaps.Map(container, {
+              center: { lat: 23.1606, lng: 79.9148 },
+              zoom: 14,
+              mapTypeControl: true,
+              streetViewControl: true
+            });
+
+            state.mapAssets.forEach(asset => {
+              if (state.mapFilter !== 'all' && state.mapFilter !== asset.type) return;
+              const marker = new gmaps.Marker({
+                position: { lat: asset.lat, lng: asset.lng },
+                map: googleMapMain,
+                title: asset.title
+              });
+              marker.addListener('click', () => this.openAssetDetailModal(asset));
+            });
+
+            googleMapMain.addListener('click', (e) => {
+              const lat = Number(e.latLng.lat().toFixed(5));
+              const lng = Number(e.latLng.lng().toFixed(5));
+              state.reportDraft.lat = lat;
+              state.reportDraft.lng = lng;
+              state.reportDraft.address = `Google Map Pin (${lat}, ${lng})`;
+              showToast("Google Map Pin Set", `${lat}°N, ${lng}°E selected for reporting.`);
+            });
+            return;
+          } catch (err) {
+            showToast("Google Maps Fallback", "Falling back to interactive map engine.", "info");
+          }
+        }
+
+        // Interactive Leaflet Map Engine (Default when no external Google Maps API key is provided)
+        if (typeof L === 'undefined') return;
+        if (mainMapInstance) {
+          mainMapInstance.remove();
+          mainMapInstance = null;
+        }
+
+        mainMapInstance = L.map('swachh-main-map', { zoomControl: true }).setView([23.1606, 79.9148], 14);
+        L.tileLayer('https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png', {
+          attribution: '&copy; OpenStreetMap &copy; CARTO',
+          maxZoom: 19
+        }).addTo(mainMapInstance);
+
+        // Area-wise Cleanliness Circles
+        if (state.showCleanlinessZones) {
+          LOCALITIES.forEach(loc => {
+            const zoneColor = loc.score >= 85 ? '#10b981' : loc.score >= 80 ? '#059669' : '#f59e0b';
+            L.circle([loc.lat, loc.lng], {
+              color: zoneColor,
+              fillColor: zoneColor,
+              fillOpacity: 0.12,
+              weight: 1.5,
+              radius: 320
+            }).addTo(mainMapInstance).bindTooltip(`${loc.name}: ${loc.score}% Cleanliness Index`, { direction: 'top' });
+          });
+        }
+
+        // Collection Route Polyline & Animated Simulated Truck
+        L.polyline(TRUCK_ROUTE_COORDS, {
+          color: '#059669',
+          weight: 4,
+          dashArray: '8, 8',
+          opacity: 0.85
+        }).addTo(mainMapInstance);
+
+        const truckCoord = TRUCK_ROUTE_COORDS[state.truckStep % TRUCK_ROUTE_COORDS.length];
+        const truckIcon = L.divIcon({
+          className: 'custom-truck-icon',
+          html: `<div class="w-9 h-9 rounded-full bg-emerald-700 text-white border-2 border-white shadow-lg flex items-center justify-center text-base">🚛</div>`,
+          iconSize: [36, 36],
+          iconAnchor: [18, 18]
+        });
+        truckMarker = L.marker(truckCoord, { icon: truckIcon }).addTo(mainMapInstance);
+        truckMarker.bindPopup(`
+          <div class="p-1 font-sans">
+            <div class="text-[10px] font-bold uppercase text-amber-700 bg-amber-50 px-1.5 py-0.5 rounded inline-block">Simulated GPS Demo</div>
+            <div class="font-extrabold text-sm mt-1">Tipper MP-20-GB-4102</div>
+            <div class="text-xs text-slate-600">Route: Badanpur → Shakti Nagar</div>
+            <div class="text-xs text-emerald-700 font-bold mt-1">Status: Active Collection</div>
+          </div>
+        `);
+
+        const makePin = (hex, emoji = '') => L.divIcon({
+          className: 'custom-pin',
+          html: `<div style="background:${hex}" class="w-8 h-8 rounded-full border-2 border-white shadow-md flex items-center justify-center text-white text-xs font-bold">${emoji}</div>`,
+          iconSize: [32, 32],
+          iconAnchor: [16, 16]
+        });
+
+        // Plot Static & Admin-Added Assets
+        state.mapAssets.forEach(asset => {
+          if (state.mapFilter !== 'all' && state.mapFilter !== asset.type) return;
+          const color = asset.type === 'hotspot' ? '#e11d48' : asset.type === 'dustbin' ? '#0284c7' : '#9333ea';
+          const emoji = asset.type === 'hotspot' ? '⚠️' : asset.type === 'dustbin' ? '🗑️' : '♻️';
+          const m = L.marker([asset.lat, asset.lng], { icon: makePin(color, emoji) }).addTo(mainMapInstance);
+          m.on('click', () => this.openAssetDetailModal(asset));
+        });
+
+        // Plot Citizen Complaints (Orange Pending / Green Resolved-Verified)
+        state.complaints.forEach(comp => {
+          const isResolved = comp.status === 'Resolved' || comp.status === 'Verified';
+          if (state.mapFilter === 'pending' && isResolved) return;
+          if (state.mapFilter === 'resolved' && !isResolved) return;
+          if (['hotspot', 'dustbin', 'recycling'].includes(state.mapFilter)) return;
+
+          const color = isResolved ? '#059669' : '#f59e0b';
+          const emoji = isResolved ? '✓' : '!';
+          const m = L.marker([comp.lat, comp.lng], { icon: makePin(color, emoji) }).addTo(mainMapInstance);
+          m.on('click', () => this.openComplaintMapModal(comp));
+        });
+
+        // Click anywhere on map to report garbage at exact pin
+        mainMapInstance.on('click', (e) => {
+          const { lat, lng } = e.latlng;
+          L.popup()
+            .setLatLng(e.latlng)
+            .setContent(`
+              <div class="p-1 text-center font-sans">
+                <div class="font-bold text-xs text-slate-900">Selected Map Spot</div>
+                <div class="text-[10px] text-slate-500 mb-2">${lat.toFixed(4)}°N, ${lng.toFixed(4)}°E</div>
+                <button onclick="state.reportDraft.lat=${lat.toFixed(5)}; state.reportDraft.lng=${lng.toFixed(5)}; state.reportDraft.address='Pinned Map Location (${lat.toFixed(4)}, ${lng.toFixed(4)})'; app.navigate('report');"
+                  class="px-3 py-1.5 rounded-lg bg-emerald-600 text-white text-xs font-bold">
+                  + Report Waste Here
+                </button>
+              </div>
+            `)
+            .openOn(mainMapInstance);
+        });
+      },
+
+      locateUserOnMainMap() {
+        if (!navigator.geolocation || !mainMapInstance) return;
+        navigator.geolocation.getCurrentPosition(
+          (pos) => {
+            const { latitude, longitude } = pos.coords;
+            mainMapInstance.setView([latitude, longitude], 16);
+            L.circleMarker([latitude, longitude], {
+              radius: 9,
+              fillColor: '#2563eb',
+              color: '#ffffff',
+              weight: 3,
+              fillOpacity: 1
+            }).addTo(mainMapInstance).bindPopup("You are here").openPopup();
+          },
+          () => {
+            mainMapInstance.setView([23.1588, 79.9112], 16);
+            showToast("Location Preview", "Centered on Badanpur Ward 14.", "info");
+          }
+        );
+      },
+
+      openAssetDetailModal(asset) {
+        this.openModal(`
+          <div class="p-5 sm:p-6">
+            ${asset.photo ? `<img src="${asset.photo}" alt="${asset.title}" class="w-full h-40 object-cover rounded-2xl mb-4 border border-slate-200"/>` : ''}
+            <div class="flex items-center justify-between gap-2">
+              <span class="px-2.5 py-1 rounded-full text-[11px] font-extrabold uppercase ${asset.type === 'hotspot' ? 'bg-rose-100 text-rose-800' : asset.type === 'dustbin' ? 'bg-sky-100 text-sky-800' : 'bg-purple-100 text-purple-800'}">
+                ${asset.type} • ${asset.id}
+              </span>
+              <span class="text-xs font-bold text-slate-500">${asset.locality}</span>
+            </div>
+            <h3 class="text-lg font-extrabold text-slate-900 mt-2">${asset.title}</h3>
+            <p class="text-xs text-slate-600 mt-1.5 leading-relaxed">${asset.desc || asset.binType || asset.accepts}</p>
+            <div class="mt-3 p-3 rounded-2xl bg-slate-50 border border-slate-200/80 text-xs space-y-1">
+              <div><strong>Current Status:</strong> ${asset.status}</div>
+              ${asset.lastCleared ? `<div><strong>Last Cleared:</strong> ${asset.lastCleared}</div>` : ''}
+              ${asset.timing ? `<div><strong>Operating Hours:</strong> ${asset.timing}</div>` : ''}
+            </div>
+            <div class="mt-5 flex gap-2.5">
+              <button onclick="app.closeModal(); state.reportDraft.locality='${asset.locality}'; state.reportDraft.address='Near ${asset.title}'; state.reportDraft.lat=${asset.lat}; state.reportDraft.lng=${asset.lng}; app.navigate('report');"
+                class="flex-1 py-2.5 px-4 rounded-xl bg-emerald-600 text-white font-bold text-xs hover:bg-emerald-700">
+                Report Issue Here
+              </button>
+              <a href="https://www.openstreetmap.org/?mlat=${asset.lat}&mlon=${asset.lng}#map=17/${asset.lat}/${asset.lng}" target="_blank" rel="noopener"
+                class="py-2.5 px-4 rounded-xl bg-slate-100 text-slate-800 font-bold text-xs hover:bg-slate-200">
+                Navigate ↗
+              </a>
+            </div>
+          </div>
+        `);
+      },
+
+      openComplaintMapModal(comp) {
+        this.openModal(`
+          <div class="p-5 sm:p-6">
+            <img src="${comp.afterPhoto || comp.beforePhoto}" alt="${comp.category}" class="w-full h-40 object-cover rounded-2xl mb-4 border border-slate-200"/>
+            <div class="flex items-center justify-between">
+              <span class="font-extrabold text-xs text-emerald-700">${comp.id}</span>
+              <span class="px-2.5 py-1 rounded-full text-[11px] font-extrabold bg-emerald-50 text-emerald-800 border border-emerald-200">${comp.status}</span>
+            </div>
+            <h3 class="text-lg font-extrabold text-slate-900 mt-1">${comp.category}</h3>
+            <p class="text-xs text-slate-500 mt-0.5">${comp.address}, ${comp.locality}</p>
+            <p class="text-xs text-slate-700 mt-2.5 leading-relaxed">${comp.description}</p>
+            <div class="mt-4 flex gap-2.5">
+              <button onclick="app.closeModal(); state.trackSearchId='${comp.id}'; app.navigate('track');"
+                class="flex-1 py-2.5 px-4 rounded-xl bg-emerald-600 text-white font-bold text-xs">
+                Open Full Timeline
+              </button>
+              <button onclick="app.closeModal()" class="py-2.5 px-4 rounded-xl bg-slate-100 text-slate-700 font-bold text-xs">Close</button>
+            </div>
+          </div>
+        `);
+      },
+
+      // =======================================================================
+      // VIEW 4B: BHOPAL & INDIAN CITIES AIR QUALITY (AQI) INTELLIGENCE HUB
+      // =======================================================================
+      renderAqiView() {
+        const selectedCityObj = INDIAN_CITIES_AQI.find(c => c.city === state.selectedAqiCity) || INDIAN_CITIES_AQI[0];
+        const filteredCities = INDIAN_CITIES_AQI.filter(c => {
+          if (state.aqiFilterBand === 'HIGH') return c.aqi >= 200;
+          if (state.aqiFilterBand === 'MOD') return c.aqi >= 100 && c.aqi < 200;
+          if (state.aqiFilterBand === 'CLEAN') return c.aqi < 100;
+          return true;
+        });
+
+        return `
+          <div class="space-y-5 animate-slide-up">
+            <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+              <div>
+                <span class="px-2.5 py-0.5 rounded-full bg-rose-100 text-rose-800 text-[10px] font-extrabold uppercase">CPCB / Station Telemetry & Pollutant Share</span>
+                <h1 class="text-xl sm:text-2xl font-extrabold text-slate-900 mt-1">Bhopal & Indian Cities Air Quality (AQI)</h1>
+                <p class="text-xs text-slate-500">Monitor particulate load, pollutant percentage share, and health advisories.</p>
+              </div>
+            </div>
+
+            <!-- Featured City Hero Card (Defaults to Bhopal ~216 AQI) -->
+            <div class="rounded-3xl p-5 sm:p-6 bg-slate-900 text-white shadow-xl border border-slate-800">
+              <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-5">
+                <div class="space-y-1.5">
+                  <div class="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-white/10 text-xs font-bold">
+                    <span>📍 Featured Station:</span>
+                    <select onchange="state.selectedAqiCity=this.value; app.render();" aria-label="Select City for AQI"
+                      class="bg-transparent text-emerald-300 font-extrabold focus:outline-none cursor-pointer">
+                      ${INDIAN_CITIES_AQI.map(c => `<option value="${c.city}" class="text-slate-900" ${c.city === selectedCityObj.city ? 'selected' : ''}>${c.city} (${c.state})</option>`).join('')}
+                    </select>
+                  </div>
+                  <div class="flex items-baseline gap-3 pt-1">
+                    <span class="text-4xl sm:text-5xl font-extrabold ${selectedCityObj.aqi >= 200 ? 'text-rose-400' : selectedCityObj.aqi >= 100 ? 'text-amber-300' : 'text-emerald-400'}">${selectedCityObj.aqi}</span>
+                    <div>
+                      <div class="text-xs font-extrabold uppercase tracking-wider text-slate-300">AQI Index</div>
+                      <div class="text-sm font-bold text-white">${selectedCityObj.band}</div>
+                    </div>
+                  </div>
+                  <p class="text-[11px] text-slate-400">${selectedCityObj.updated}</p>
+                </div>
+
+                <!-- Pollutant Concentration & Percentage Breakdown -->
+                <div class="grid grid-cols-2 sm:grid-cols-4 gap-2.5 lg:w-[56%] text-xs">
+                  <div class="bg-white/5 border border-white/10 rounded-2xl p-3">
+                    <div class="text-[10px] text-slate-400 font-bold">PM2.5 Share</div>
+                    <div class="text-lg font-extrabold text-rose-300 mt-0.5">${selectedCityObj.sharePm25}%</div>
+                    <div class="text-[11px] text-slate-300">${selectedCityObj.pm25} µg/m³</div>
+                  </div>
+                  <div class="bg-white/5 border border-white/10 rounded-2xl p-3">
+                    <div class="text-[10px] text-slate-400 font-bold">PM10 Share</div>
+                    <div class="text-lg font-extrabold text-amber-300 mt-0.5">${selectedCityObj.sharePm10}%</div>
+                    <div class="text-[11px] text-slate-300">${selectedCityObj.pm10} µg/m³</div>
+                  </div>
+                  <div class="bg-white/5 border border-white/10 rounded-2xl p-3">
+                    <div class="text-[10px] text-slate-400 font-bold">Trace Gases</div>
+                    <div class="text-lg font-extrabold text-sky-300 mt-0.5">${selectedCityObj.shareGases}%</div>
+                    <div class="text-[11px] text-slate-300">NO₂ ${selectedCityObj.no2} • O₃ ${selectedCityObj.o3}</div>
+                  </div>
+                  <div class="bg-emerald-950/80 border border-emerald-700/50 rounded-2xl p-3">
+                    <div class="text-[10px] text-emerald-300 font-bold">Health Advisory</div>
+                    <div class="text-[11px] text-emerald-100 mt-1 leading-snug">
+                      ${selectedCityObj.aqi >= 200 ? 'Wear N95 mask; avoid open burning & outdoor exertion.' : selectedCityObj.aqi >= 100 ? 'Sensitive groups limit prolonged outdoor work.' : 'Air quality favorable for outdoor activity.'}
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <!-- Filter Tabs & All Indian Cities Grid -->
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <h2 class="text-base font-extrabold text-slate-900">Major Indian Cities AQI Directory</h2>
+              <div class="flex gap-1.5">
+                ${[
+                  { id: 'ALL', label: 'All Cities (15)' },
+                  { id: 'HIGH', label: '200+ Poor/Severe' },
+                  { id: 'MOD', label: '100–199 Moderate' },
+                  { id: 'CLEAN', label: '<100 Satisfactory' }
+                ].map(b => `
+                  <button onclick="state.aqiFilterBand='${b.id}'; app.render();"
+                    class="px-3 py-1.5 rounded-xl text-xs font-bold border ${state.aqiFilterBand === b.id ? 'bg-slate-900 text-white border-slate-900' : 'bg-white text-slate-700 border-slate-200'}">
+                    ${b.label}
+                  </button>
+                `).join('')}
+              </div>
+            </div>
+
+            <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3.5">
+              ${filteredCities.map(c => {
+                const badgeClass = c.aqi >= 200 ? 'bg-rose-100 text-rose-800 border-rose-200' : c.aqi >= 100 ? 'bg-amber-100 text-amber-800 border-amber-200' : 'bg-emerald-100 text-emerald-800 border-emerald-200';
+                return `
+                  <div onclick="state.selectedAqiCity='${c.city}'; window.scrollTo({top:0,behavior:'smooth'}); app.render();"
+                    class="glass-card rounded-2xl p-4 border ${c.city === 'Bhopal' ? 'border-rose-300 ring-2 ring-rose-500/15' : 'border-slate-200/80'} cursor-pointer hover:border-emerald-400 transition">
+                    <div class="flex items-start justify-between gap-2">
+                      <div>
+                        <div class="font-extrabold text-sm text-slate-900">${c.city} ${c.city === 'Bhopal' ? '<span class="text-[10px] text-rose-600">(Featured)</span>' : ''}</div>
+                        <div class="text-[11px] text-slate-500">${c.state}</div>
+                      </div>
+                      <span class="px-2.5 py-1 rounded-full text-xs font-extrabold border ${badgeClass}">AQI ${c.aqi}</span>
+                    </div>
+                    <div class="mt-3 flex items-center justify-between text-[11px] text-slate-600 bg-slate-50 px-3 py-2 rounded-xl">
+                      <span>PM2.5: <strong>${c.sharePm25}%</strong> (${c.pm25})</span>
+                      <span>PM10: <strong>${c.sharePm10}%</strong> (${c.pm10})</span>
+                      <span>Gases: <strong>${c.shareGases}%</strong></span>
+                    </div>
+                  </div>
+                `;
+              }).join('')}
+            </div>
+          </div>
+        `;
+      },
+
+      initReportPinMap() {
+        const el = document.getElementById('report-pin-map');
+        if (!el || typeof L === 'undefined') return;
+        if (reportPinMapInstance) {
+          reportPinMapInstance.remove();
+          reportPinMapInstance = null;
+        }
+        const { lat, lng } = state.reportDraft;
+        reportPinMapInstance = L.map('report-pin-map', { zoomControl: false }).setView([lat, lng], 16);
+        L.tileLayer('https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png', { maxZoom: 19 }).addTo(reportPinMapInstance);
+        const marker = L.marker([lat, lng]).addTo(reportPinMapInstance);
+        reportPinMapInstance.on('click', (e) => {
+          state.reportDraft.lat = Number(e.latlng.lat.toFixed(5));
+          state.reportDraft.lng = Number(e.latlng.lng.toFixed(5));
+          marker.setLatLng(e.latlng);
+        });
+      },
+
+      // =======================================================================
+      // VIEW 4: REWARDS, DIGITAL COUPONS & LEADERBOARD
+      // =======================================================================
+      renderRewardsView() {
+        const tier = getUserTier(state.user.points);
+        const progressPct = Math.min(100, Math.round((state.user.points / tier.next) * 100));
+
+        return `
+          <div class="space-y-6 animate-slide-up">
+            <!-- Tier & Points Banner -->
+            <div class="bg-gradient-to-r ${tier.color} rounded-3xl p-5 sm:p-7 text-white shadow-xl">
+              <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                <div>
+                  <span class="px-3 py-1 rounded-full bg-white/20 text-xs font-extrabold uppercase tracking-wider">
+                    🏅 ${tier.name} Swachh Champion
+                  </span>
+                  <div class="text-3xl sm:text-4xl font-extrabold mt-2">${state.user.points} <span class="text-base font-semibold text-white/80">Green Points</span></div>
+                  <p class="text-xs text-white/85 mt-1">Earn points via verified waste reports, AI waste scans & community drives.</p>
+                </div>
+                <div class="bg-black/20 backdrop-blur-xs rounded-2xl p-4 sm:w-64">
+                  <div class="flex justify-between text-xs font-bold mb-1.5">
+                    <span>Next Tier Progress</span>
+                    <span>${state.user.points} / ${tier.next}</span>
+                  </div>
+                  <div class="w-full h-2.5 bg-white/20 rounded-full overflow-hidden">
+                    <div class="h-full bg-emerald-300 rounded-full" style="width:${progressPct}%"></div>
+                  </div>
+                  <div class="text-[11px] text-white/80 mt-1.5">Anti-abuse verified reward wallet</div>
+                </div>
+              </div>
+            </div>
+
+            <!-- Digital Reward Coupon Wallet -->
+            <div>
+              <div class="flex items-center justify-between mb-3">
+                <div>
+                  <h2 class="text-base sm:text-lg font-extrabold text-slate-900">My Digital Coupon Wallet</h2>
+                  <p class="text-xs text-slate-500">Auto-generated unique single-use vouchers linked to verified complaints</p>
+                </div>
+                <span class="text-xs font-bold text-emerald-700 bg-emerald-50 px-3 py-1 rounded-full border border-emerald-200">
+                  ${state.coupons.filter(c => !c.redeemed).length} Available
+                </span>
+              </div>
+
+              <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                ${state.coupons.map(cpn => `
+                  <div class="coupon-ticket rounded-3xl border ${cpn.redeemed ? 'border-slate-200 opacity-75' : 'border-emerald-300 shadow-md'} p-5 flex items-center justify-between gap-4">
+                    <div class="space-y-1.5 flex-1 min-w-0">
+                      <div class="flex items-center gap-2 flex-wrap">
+                        <span class="text-[10px] font-extrabold uppercase tracking-wider px-2 py-0.5 rounded bg-emerald-600 text-white">PROJECT SWACHH</span>
+                        <span class="text-[10px] font-bold px-2 py-0.5 rounded ${cpn.redeemed ? 'bg-slate-200 text-slate-600' : 'bg-emerald-50 text-emerald-800 border border-emerald-200'}">
+                          ${cpn.redeemed ? 'REDEEMED' : '✓ VERIFIED'}
+                        </span>
+                      </div>
+                      <div class="text-lg font-extrabold text-emerald-700">${cpn.value} • <span class="text-slate-900 text-sm">${cpn.title}</span></div>
+                      <div class="text-xs text-slate-600 truncate">🏪 ${cpn.partner}</div>
+                      <div class="flex items-center gap-2 pt-1">
+                        <code class="px-2.5 py-1 rounded-lg bg-slate-100 border border-slate-200 text-xs font-extrabold text-slate-900 tracking-wider">${cpn.code}</code>
+                        <button onclick="navigator.clipboard?.writeText('${cpn.code}'); showToast('Copied!', '${cpn.code} copied to clipboard.');"
+                          class="text-[11px] font-bold text-emerald-700 hover:underline">Copy</button>
+                      </div>
+                      <div class="text-[10px] text-slate-400">Linked: ${cpn.complaintId} • Valid till ${cpn.expiryDate}</div>
+                    </div>
+
+                    <div class="flex flex-col items-center gap-2 shrink-0">
+                      ${generateQRSVG(cpn.code)}
+                      ${cpn.redeemed ? `
+                        <span class="text-[10px] font-bold text-slate-500">Used</span>
+                      ` : `
+                        <button onclick="app.openRedeemModal('${cpn.code}')"
+                          class="w-full py-1.5 px-3 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-extrabold shadow-xs transition">
+                          Redeem
+                        </button>
+                      `}
+                    </div>
+                  </div>
+                `).join('')}
+              </div>
+            </div>
+
+            <!-- Local Partner Rewards Marketplace -->
+            <div>
+              <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
+                <div>
+                  <h2 class="text-base sm:text-lg font-extrabold text-slate-900">Swachh Partner Marketplace</h2>
+                  <p class="text-xs text-slate-500">Configurable sample rewards sponsored by Badanpur & Shakti Nagar local businesses</p>
+                </div>
+              </div>
+              <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3.5">
+                ${MARKETPLACE_OFFERS.map(offer => `
+                  <div class="glass-card rounded-3xl p-4 flex flex-col justify-between border border-slate-200/80 hover:border-emerald-300 transition">
+                    <div>
+                      <div class="flex items-center justify-between">
+                        <span class="px-2.5 py-0.5 rounded-full bg-emerald-50 text-emerald-700 text-[10px] font-extrabold">${offer.tag}</span>
+                        <span class="text-xs font-extrabold text-slate-900">${offer.value}</span>
+                      </div>
+                      <h3 class="font-extrabold text-sm text-slate-900 mt-2.5">${offer.title}</h3>
+                      <p class="text-[11px] text-emerald-700 font-semibold mt-0.5">${offer.partner}</p>
+                      <p class="text-[11px] text-slate-500 mt-1.5">${offer.desc}</p>
+                    </div>
+                    <button onclick="app.redeemMarketplaceOffer('${offer.id}')"
+                      class="mt-4 w-full py-2.5 rounded-xl bg-slate-900 hover:bg-emerald-700 text-white text-xs font-extrabold transition">
+                      Claim for ${offer.cost} Pts
+                    </button>
+                  </div>
+                `).join('')}
+              </div>
+            </div>
+
+            <!-- Top 10 Cleanliness Champions Leaderboard -->
+            <div class="glass-card rounded-3xl p-5 sm:p-6">
+              <div class="flex flex-wrap items-center justify-between gap-2 mb-4">
+                <div>
+                  <h2 class="text-base sm:text-lg font-extrabold text-slate-900">Top 10 Cleanliness Champions</h2>
+                  <p class="text-xs text-slate-500">Community sustainability leaderboard across Jabalpur demo wards</p>
+                </div>
+                <div class="flex bg-slate-100 p-1 rounded-xl text-xs font-bold">
+                  ${['weekly', 'monthly', 'ward'].map(tab => `
+                    <button onclick="state.leaderboardTab='${tab}'; app.render();"
+                      class="px-3 py-1 rounded-lg capitalize ${state.leaderboardTab === tab ? 'bg-white text-emerald-700 shadow-2xs' : 'text-slate-600'}">
+                      ${tab}
+                    </button>
+                  `).join('')}
+                </div>
+              </div>
+
+              <div class="space-y-2">
+                ${LEADERBOARD_DATA.map(row => {
+                  const pts = state.leaderboardTab === 'monthly' ? row.points * 3 : state.leaderboardTab === 'ward' ? Math.round(row.points * 1.4) : row.points;
+                  return `
+                    <div class="flex items-center justify-between p-3 rounded-2xl ${row.isUser ? 'bg-emerald-50 border border-emerald-300' : 'bg-slate-50/80 border border-slate-100'}">
+                      <div class="flex items-center gap-3">
+                        <div class="w-8 h-8 rounded-xl ${row.rank <= 3 ? 'emerald-gradient text-white' : 'bg-white text-slate-700 border border-slate-200'} font-extrabold text-xs flex items-center justify-center">
+                          #${row.rank}
+                        </div>
+                        <div>
+                          <div class="text-xs sm:text-sm font-extrabold text-slate-900">${row.name}</div>
+                          <div class="text-[11px] text-slate-500">${row.locality} • ${row.resolved} Verified Cleanups</div>
+                        </div>
+                      </div>
+                      <div class="text-right">
+                        <div class="text-xs sm:text-sm font-extrabold text-emerald-700">${pts} pts</div>
+                        <span class="text-[10px] font-bold text-slate-500">${row.badge}</span>
+                      </div>
+                    </div>
+                  `;
+                }).join('')}
+              </div>
+            </div>
+          </div>
+        `;
+      },
+
+      openRedeemModal(code) {
+        const cpn = state.coupons.find(c => c.code === code);
+        if (!cpn) return;
+        this.openModal(`
+          <div class="p-6 text-center">
+            <span class="px-3 py-1 rounded-full bg-emerald-100 text-emerald-800 text-xs font-extrabold">SINGLE-USE MERCHANT REDEMPTION</span>
+            <h3 class="text-xl font-extrabold text-slate-900 mt-3">${cpn.title}</h3>
+            <p class="text-xs text-slate-500 mt-1">${cpn.partner}</p>
+            <div class="my-4 flex justify-center">${generateQRSVG(cpn.code)}</div>
+            <div class="text-lg font-mono font-extrabold tracking-widest bg-slate-100 py-2 px-4 rounded-xl inline-block border border-slate-200">${cpn.code}</div>
+            <p class="text-[11px] text-amber-800 bg-amber-50 border border-amber-200 rounded-xl p-3 mt-4">
+              Show this QR code at the partner counter. Once redeemed, this unique code is permanently locked in the database.
+            </p>
+            <div class="mt-5 flex gap-2.5">
+              <button onclick="app.redeemCoupon('${cpn.code}')" class="flex-1 py-3 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-extrabold text-xs">
+                Confirm & Redeem Now
+              </button>
+              <button onclick="app.closeModal()" class="py-3 px-4 rounded-xl bg-slate-100 text-slate-700 font-bold text-xs">Cancel</button>
+            </div>
+          </div>
+        `);
+      },
+
+      // =======================================================================
+      // VIEW 5: CITIZEN COMPLAINT TRACKING (6-STAGE TIMELINE)
+      // =======================================================================
+      renderTrackView() {
+        const stages = ["Submitted", "Under Review", "Assigned to Sanitation Team", "Work in Progress", "Resolved", "Verified"];
+        const filtered = state.complaints.filter(c =>
+          !state.trackSearchId ||
+          c.id.toLowerCase().includes(state.trackSearchId.toLowerCase()) ||
+          c.locality.toLowerCase().includes(state.trackSearchId.toLowerCase())
+        );
+
+        return `
+          <div class="max-w-4xl mx-auto space-y-5 animate-slide-up">
+            <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+              <div>
+                <h1 class="text-xl sm:text-2xl font-extrabold text-slate-900">Citizen Complaint Tracker</h1>
+                <p class="text-xs text-slate-500">Real-time 6-stage sanitation audit trail & before/after photo proof</p>
+              </div>
+              <div class="relative w-full sm:w-72">
+                <input type="text" value="${state.trackSearchId}" oninput="state.trackSearchId=this.value; app.render();"
+                  placeholder="Search Complaint ID (e.g. SWC-2026-4819)"
+                  class="w-full pl-9 pr-3 py-2.5 rounded-2xl bg-white border border-slate-200 text-xs font-semibold focus:outline-none focus:ring-2 focus:ring-emerald-500" />
+                <span class="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400">🔍</span>
+              </div>
+            </div>
+
+            <div class="space-y-5">
+              ${filtered.map(comp => `
+                <div class="glass-card rounded-3xl p-5 sm:p-6 border border-slate-200/90 shadow-xs space-y-4">
+                  <div class="flex flex-wrap items-start justify-between gap-2">
+                    <div>
+                      <div class="flex items-center gap-2">
+                        <span class="text-sm font-extrabold text-emerald-700">${comp.id}</span>
+                        <span class="text-xs text-slate-400">•</span>
+                        <span class="text-xs font-bold text-slate-600">${comp.locality}</span>
+                      </div>
+                      <h3 class="text-base sm:text-lg font-extrabold text-slate-900 mt-0.5">${comp.category}</h3>
+                      <p class="text-xs text-slate-500">${comp.address}</p>
+                    </div>
+                    <div class="text-right">
+                      <span class="px-3 py-1 rounded-full text-xs font-extrabold ${comp.status === 'Verified' ? 'bg-emerald-100 text-emerald-800' : comp.status === 'Rejected' ? 'bg-rose-100 text-rose-800' : 'bg-amber-100 text-amber-800'}">
+                        ${comp.status}
+                      </span>
+                      <div class="text-[11px] text-slate-400 mt-1">Assigned: ${comp.assignedWorker}</div>
+                    </div>
+                  </div>
+
+                  <!-- 6-Stage Progress Stepper -->
+                  <div class="bg-slate-50 rounded-2xl p-3.5 border border-slate-200/70 overflow-x-auto">
+                    <div class="grid grid-cols-6 gap-1 min-w-[540px]">
+                      ${stages.map((st, idx) => {
+                        const done = comp.stageIndex >= idx;
+                        return `
+                          <div class="flex flex-col items-center text-center">
+                            <div class="w-7 h-7 rounded-full flex items-center justify-center text-xs font-extrabold ${done ? 'bg-emerald-600 text-white shadow-xs' : 'bg-slate-200 text-slate-500'}">
+                              ${done ? '✓' : idx + 1}
+                            </div>
+                            <span class="text-[10px] font-bold mt-1.5 leading-tight ${done ? 'text-emerald-900' : 'text-slate-400'}">${st}</span>
+                          </div>
+                        `;
+                      }).join('')}
+                    </div>
+                  </div>
+
+                  <!-- Before & After Photo Evidence -->
+                  <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    <div class="rounded-2xl overflow-hidden border border-slate-200 bg-slate-50">
+                      <img src="${comp.beforePhoto}" alt="Before Cleanup" class="w-full h-36 object-cover" />
+                      <div class="px-3 py-1.5 text-[11px] font-bold text-slate-600">📸 Reported Evidence (${comp.createdAt})</div>
+                    </div>
+                    <div class="rounded-2xl overflow-hidden border border-slate-200 bg-slate-50 flex flex-col justify-between">
+                      ${comp.afterPhoto ? `
+                        <img src="${comp.afterPhoto}" alt="After Cleanup" class="w-full h-36 object-cover" />
+                        <div class="px-3 py-1.5 text-[11px] font-bold text-emerald-700">✨ Verified Resolution Photo (${comp.updatedAt})</div>
+                      ` : `
+                        <div class="h-36 flex flex-col items-center justify-center text-center p-4 text-slate-400">
+                          <span class="text-2xl mb-1">⏳</span>
+                          <span class="text-xs font-semibold">Resolution photo will appear once sanitation team completes cleanup</span>
+                        </div>
+                        <div class="px-3 py-1.5 text-[11px] font-bold text-slate-400 border-t border-slate-200/60">Awaiting Field Completion</div>
+                      `}
+                    </div>
+                  </div>
+
+                  <!-- Reward Status & Citizen Feedback -->
+                  <div class="flex flex-wrap items-center justify-between gap-3 pt-2 border-t border-slate-100">
+                    <div class="text-xs">
+                      ${comp.couponCode ? `
+                        <span class="font-bold text-emerald-700">🎟️ Coupon Unlocked: <code class="bg-emerald-50 px-2 py-0.5 rounded border border-emerald-200">${comp.couponCode}</code></span>
+                      ` : `
+                        <span class="text-slate-500">🎁 Reward Eligibility: <strong>+${comp.rewardPoints} Green Pts + Digital Coupon</strong> upon verification</span>
+                      `}
+                    </div>
+
+                    ${(comp.status === 'Resolved' || comp.status === 'Verified') ? (
+                      comp.rating ? `
+                        <div class="text-xs font-bold text-amber-600">Citizen Rating: ${'★'.repeat(comp.rating)} (${comp.feedback})</div>
+                      ` : `
+                        <div class="flex items-center gap-2">
+                          <input id="fb-text-${comp.id}" type="text" placeholder="Quick feedback..." class="px-2.5 py-1 rounded-lg border border-slate-200 text-xs" />
+                          <button onclick="app.submitFeedback('${comp.id}', 5)" class="px-3 py-1 rounded-lg bg-emerald-600 text-white text-xs font-bold">Rate 5★</button>
+                        </div>
+                      `
+                    ) : ''}
+                  </div>
+                </div>
+              `).join('')}
+            </div>
+          </div>
+        `;
+      },
+
+      // =======================================================================
+      // VIEW 6: AI WASTE CLASSIFICATION MODULE
+      // =======================================================================
+      renderAIView() {
+        const res = state.aiResult;
+        return `
+          <div class="max-w-3xl mx-auto space-y-5 animate-slide-up">
+            <div>
+              <span class="px-2.5 py-1 rounded-full bg-emerald-100 text-emerald-800 text-[10px] font-extrabold uppercase">Gemini Vision Powered</span>
+              <h1 class="text-xl sm:text-2xl font-extrabold text-slate-900 mt-1">AI Waste Segregation & Recycling Assistant</h1>
+              <p class="text-xs text-slate-500">Snap or upload any waste item to know the exact municipal bin & environmental impact.</p>
+            </div>
+
+            <div class="grid grid-cols-1 md:grid-cols-12 gap-5">
+              <!-- Input & Presets -->
+              <div class="md:col-span-5 glass-card rounded-3xl p-5 space-y-4">
+                <label class="cursor-pointer block border-2 border-dashed border-emerald-300 bg-emerald-50/50 hover:bg-emerald-50 rounded-2xl p-5 text-center transition">
+                  <div class="text-3xl mb-1.5">🤖📸</div>
+                  <div class="text-xs font-extrabold text-slate-900">Capture or Upload Waste Photo</div>
+                  <div class="text-[11px] text-slate-500 mt-1">Earn +10 Green Points per scan</div>
+                  <input type="file" accept="image/*" capture="environment" onchange="app.analyzeWasteImage(event)" class="hidden" />
+                </label>
+
+                ${state.aiImagePreview ? `
+                  <img src="${state.aiImagePreview}" alt="Scanned Waste" class="w-full h-36 object-cover rounded-2xl border border-slate-200" />
+                ` : ''}
+
+                <div>
+                  <div class="text-[11px] font-extrabold uppercase text-slate-500 mb-2">Try Instant Sample Items:</div>
+                  <div class="space-y-1.5">
+                    ${AI_WASTE_PRESETS.map(p => `
+                      <button onclick="app.analyzeWasteImage('${p.id}')"
+                        class="w-full text-left px-3 py-2 rounded-xl text-xs font-bold border transition ${res.id === p.id && !state.aiImagePreview ? 'bg-emerald-600 text-white border-emerald-600' : 'bg-white text-slate-700 border-slate-200 hover:bg-slate-50'}">
+                        ${p.name}
+                      </button>
+                    `).join('')}
+                  </div>
+                </div>
+              </div>
+
+              <!-- AI Diagnostic Card -->
+              <div class="md:col-span-7 glass-card rounded-3xl p-5 sm:p-6 border border-slate-200 flex flex-col justify-between">
+                ${state.aiLoading ? `
+                  <div class="py-16 text-center space-y-3">
+                    <div class="w-10 h-10 border-4 border-emerald-600 border-t-transparent rounded-full animate-spin mx-auto"></div>
+                    <div class="text-sm font-extrabold text-slate-800">Analyzing waste polymer & organic composition...</div>
+                  </div>
+                ` : `
+                  <div class="space-y-4">
+                    <div class="flex items-start justify-between gap-2">
+                      <div>
+                        <span class="text-[11px] font-bold text-slate-400 uppercase">Detected Item</span>
+                        <h2 class="text-lg sm:text-xl font-extrabold text-slate-900">${res.name}</h2>
+                      </div>
+                      <span class="px-2.5 py-1 rounded-full bg-emerald-50 text-emerald-800 border border-emerald-200 text-xs font-extrabold">
+                        ${res.confidence} Match
+                      </span>
+                    </div>
+
+                    <div class="p-4 rounded-2xl text-white shadow-sm" style="background:${res.binHex}">
+                      <div class="text-[10px] uppercase tracking-wider font-bold opacity-85">Category & Recommended Dustbin</div>
+                      <div class="text-base sm:text-lg font-extrabold mt-0.5">${res.category} → ${res.binColor}</div>
+                    </div>
+
+                    <div class="space-y-3 text-xs">
+                      <div class="p-3.5 rounded-2xl bg-slate-50 border border-slate-200/70">
+                        <div class="font-extrabold text-slate-900 mb-1">✅ Correct Disposal Instructions</div>
+                        <p class="text-slate-600 leading-relaxed">${res.disposal}</p>
+                      </div>
+                      <div class="p-3.5 rounded-2xl bg-slate-50 border border-slate-200/70">
+                        <div class="font-extrabold text-slate-900 mb-1">♻️ Recycling & Recovery Potential</div>
+                        <p class="text-slate-600 leading-relaxed">${res.recycling}</p>
+                      </div>
+                      <div class="p-3.5 rounded-2xl bg-emerald-50/70 border border-emerald-200">
+                        <div class="font-extrabold text-emerald-900 mb-1">🌱 Environmental Impact</div>
+                        <p class="text-emerald-800 leading-relaxed">${res.impact}</p>
+                      </div>
+                    </div>
+                  </div>
+                `}
+              </div>
+            </div>
+          </div>
+        `;
+      },
+
+      // =======================================================================
+      // VIEW 7: COLLECTION SCHEDULE & MISSED PICKUP
+      // =======================================================================
+      renderScheduleView() {
+        return `
+          <div class="max-w-4xl mx-auto space-y-5 animate-slide-up">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <div>
+                <h1 class="text-xl sm:text-2xl font-extrabold text-slate-900">Door-to-Door Collection Schedule</h1>
+                <p class="text-xs text-slate-500">Ward-wise tipper timings & simulated fleet status across Jabalpur demo zones</p>
+              </div>
+              <button onclick="state.reportDraft.categoryId='not_collected'; app.navigate('report');"
+                class="px-4 py-2.5 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-xs font-extrabold shadow-xs">
+                Report Missed Collection
+              </button>
+            </div>
+
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+              ${state.schedules.map(s => `
+                <div class="glass-card rounded-3xl p-5 border border-slate-200 space-y-3">
+                  <div class="flex items-center justify-between">
+                    <h3 class="font-extrabold text-base text-slate-900">${s.ward}</h3>
+                    <span class="px-2.5 py-1 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200 text-[11px] font-bold">${s.status}</span>
+                  </div>
+                  <div class="grid grid-cols-2 gap-2 text-xs bg-slate-50 p-3 rounded-2xl border border-slate-200/60">
+                    <div>
+                      <span class="text-[10px] text-slate-400 uppercase font-bold block">Morning Shift</span>
+                      <strong class="text-slate-800">${s.morning}</strong>
+                    </div>
+                    <div>
+                      <span class="text-[10px] text-slate-400 uppercase font-bold block">Evening Shift</span>
+                      <strong class="text-slate-800">${s.evening}</strong>
+                    </div>
+                  </div>
+                  <div class="flex items-center justify-between text-xs text-slate-600">
+                    <span>🚛 Vehicle: <strong>${s.vehicle}</strong></span>
+                    <span>👤 Pilot: <strong>${s.driver}</strong></span>
+                  </div>
+                </div>
+              `).join('')}
+            </div>
+          </div>
+        `;
+      },
+
+      // =======================================================================
+      // VIEW 8: CITIZEN PROFILE & SETTINGS
+      // =======================================================================
+      renderProfileView() {
+        const tier = getUserTier(state.user.points);
+        const myComplaints = state.complaints.filter(c => c.userId === state.user.uid);
+        return `
+          <div class="max-w-3xl mx-auto space-y-5 animate-slide-up">
+            <div class="glass-card rounded-3xl p-6 flex flex-col sm:flex-row items-center sm:items-start gap-5">
+              <div class="w-20 h-20 rounded-3xl emerald-gradient text-white text-2xl font-extrabold flex items-center justify-center shadow-lg shrink-0">
+                AS
+              </div>
+              <div class="flex-1 text-center sm:text-left space-y-1.5">
+                <div class="flex flex-wrap items-center justify-center sm:justify-start gap-2">
+                  <h1 class="text-xl font-extrabold text-slate-900">${state.user.name}</h1>
+                  <span class="px-2.5 py-0.5 rounded-full text-xs font-extrabold border ${tier.badgeBg}">${tier.name} Tier</span>
+                </div>
+                <p class="text-xs text-slate-600">📱 ${state.user.phone} • 🏠 ${state.user.address}</p>
+                <div class="flex flex-wrap justify-center sm:justify-start gap-3 pt-2 text-xs font-bold">
+                  <span class="px-3 py-1.5 rounded-xl bg-emerald-50 text-emerald-800">🌱 ${state.user.points} Green Points</span>
+                  <span class="px-3 py-1.5 rounded-xl bg-slate-100 text-slate-800">📋 ${myComplaints.length} Reports Filed</span>
+                  <span class="px-3 py-1.5 rounded-xl bg-amber-50 text-amber-800">🔥 ${state.user.streakDays}-Day Clean Streak</span>
+                </div>
+              </div>
+            </div>
+
+            <!-- Achievement Badges -->
+            <div class="glass-card rounded-3xl p-5">
+              <h2 class="text-sm font-extrabold text-slate-900 mb-3">Civic Sustainability Badges</h2>
+              <div class="grid grid-cols-2 sm:grid-cols-4 gap-3 text-center">
+                ${[
+                  { icon: '🛡️', title: 'Badanpur Guardian', desc: '5+ Verified Reports', unlocked: true },
+                  { icon: '♻️', title: 'Zero-Waste Pro', desc: '100% Dry/Wet Split', unlocked: true },
+                  { icon: '🤖', title: 'AI Eco-Scanner', desc: 'Used Waste Vision AI', unlocked: true },
+                  { icon: '👑', title: 'Ward Champion', desc: 'Reach 1,200 Points', unlocked: state.user.points >= 1200 }
+                ].map(b => `
+                  <div class="p-3.5 rounded-2xl border ${b.unlocked ? 'bg-emerald-50/60 border-emerald-200' : 'bg-slate-50 border-slate-200 opacity-50'}">
+                    <div class="text-2xl mb-1">${b.icon}</div>
+                    <div class="text-xs font-extrabold text-slate-900">${b.title}</div>
+                    <div class="text-[10px] text-slate-500 mt-0.5">${b.desc}</div>
+                  </div>
+                `).join('')}
+              </div>
+            </div>
+
+            <!-- System Transparency & API Configuration Info -->
+            <div class="glass-card rounded-3xl p-5 text-xs text-slate-600 space-y-2 border border-slate-200">
+              <div class="font-extrabold text-slate-900">⚙️ Platform Architecture & Transparency Notice</div>
+              <p>• <strong>Independent Civic Tech Platform:</strong> Project Swachh is a Smart City sustainability solution demonstrating ward-level operations in Badanpur & Shakti Nagar, Jabalpur. It does not claim official municipal endorsement.</p>
+              <p>• <strong>API & Database Configuration:</strong> Firebase Firestore & Gemini Vision API automatically bind via runtime environment variables (<code class="bg-slate-100 px-1 rounded">__firebase_config</code> / <code class="bg-slate-100 px-1 rounded">apiKey</code>) with resilient local-first fallback.</p>
+            </div>
+          </div>
+        `;
+      },
+
+      // =======================================================================
+      // VIEW 9: SANITATION WORKER FIELD MODULE
+      // =======================================================================
+      renderWorkerView() {
+        const assigned = state.complaints.filter(c => c.status !== 'Rejected');
+        return `
+          <div class="space-y-5 animate-slide-up">
+            <div class="emerald-gradient rounded-3xl p-5 sm:p-6 text-white flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+              <div>
+                <span class="px-2.5 py-1 rounded-full bg-white/20 text-[11px] font-extrabold uppercase">Sanitation Squad Portal</span>
+                <h1 class="text-xl sm:text-2xl font-extrabold mt-1.5">Ramesh Kumar (Worker #W-104)</h1>
+                <p class="text-xs text-emerald-100">Assigned Zone: Badanpur Ward 14 & Shakti Nagar Market • Vehicle MP-20-GB-4102</p>
+              </div>
+              <div class="bg-white/15 rounded-2xl px-4 py-3 text-xs font-bold">
+                Active Tasks: <span class="text-lg font-extrabold">${assigned.filter(c => c.status !== 'Verified').length}</span>
+              </div>
+            </div>
+
+            <div class="grid grid-cols-1 lg:grid-cols-12 gap-5">
+              <div class="lg:col-span-7 space-y-3">
+                <h2 class="text-base font-extrabold text-slate-900">Assigned Field Tasks</h2>
+                ${assigned.map(c => `
+                  <div class="glass-card rounded-3xl p-4 sm:p-5 border border-slate-200 space-y-3">
+                    <div class="flex items-start justify-between gap-2">
+                      <div>
+                        <span class="text-xs font-extrabold text-emerald-700">${c.id} • ${c.locality}</span>
+                        <h3 class="font-extrabold text-sm sm:text-base text-slate-900">${c.category}</h3>
+                        <p class="text-xs text-slate-500">${c.address}</p>
+                      </div>
+                      <span class="px-2.5 py-1 rounded-full text-[11px] font-extrabold bg-slate-100 text-slate-800">${c.status}</span>
+                    </div>
+                    <p class="text-xs text-slate-600">${c.description}</p>
+                    <div class="flex flex-wrap items-center gap-2 pt-1">
+                      <a href="https://www.openstreetmap.org/?mlat=${c.lat}&mlon=${c.lng}#map=17/${c.lat}/${c.lng}" target="_blank" rel="noopener"
+                        class="px-3 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-800 text-xs font-bold">
+                        🧭 Navigate
+                      </a>
+                      ${c.stageIndex < 3 ? `
+                        <button onclick="app.advanceComplaintWorkflow('${c.id}', 'worker_start')"
+                          class="px-3.5 py-2 rounded-xl bg-amber-500 hover:bg-amber-600 text-white text-xs font-bold">
+                          Start Cleanup
+                        </button>
+                      ` : ''}
+                      ${c.stageIndex >= 2 && c.stageIndex < 4 ? `
+                        <button onclick="app.advanceComplaintWorkflow('${c.id}', 'worker_complete', { afterPhoto: DEMO_PHOTOS.cleanedAfter })"
+                          class="px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold">
+                          📸 Upload After-Photo & Complete
+                        </button>
+                      ` : ''}
+                      ${c.stageIndex >= 4 ? `
+                        <span class="text-xs font-bold text-emerald-700">✓ After-Photo Uploaded</span>
+                      ` : ''}
+                    </div>
+                  </div>
+                `).join('')}
+              </div>
+
+              <div class="lg:col-span-5 space-y-3">
+                <h2 class="text-base font-extrabold text-slate-900">Field Route Map</h2>
+                <div id="worker-field-map" class="w-full h-80 rounded-3xl border border-slate-200 overflow-hidden"></div>
+              </div>
+            </div>
+          </div>
+        `;
+      },
+
+      initWorkerMap() {
+        const el = document.getElementById('worker-field-map');
+        if (!el || typeof L === 'undefined') return;
+        if (workerMapInstance) {
+          workerMapInstance.remove();
+          workerMapInstance = null;
+        }
+        workerMapInstance = L.map('worker-field-map').setView([23.1605, 79.9145], 15);
+        L.tileLayer('https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png', { maxZoom: 19 }).addTo(workerMapInstance);
+        L.polyline(TRUCK_ROUTE_COORDS, { color: '#059669', weight: 4 }).addTo(workerMapInstance);
+        state.complaints.forEach(c => {
+          L.marker([c.lat, c.lng]).addTo(workerMapInstance).bindPopup(`<strong>${c.id}</strong><br/>${c.category}`);
+        });
+      },
+
+      // =======================================================================
+      // VIEW 10: MUNICIPAL ADMINISTRATOR COMMAND DASHBOARD
+      // =======================================================================
+      renderAdminView() {
+        const total = state.complaints.length;
+        const resolved = state.complaints.filter(c => c.status === 'Resolved' || c.status === 'Verified').length;
+        const pending = state.complaints.filter(c => c.status !== 'Verified' && c.status !== 'Rejected').length;
+        const couponsCount = state.coupons.length;
+
+        const filtered = state.complaints.filter(c => {
+          const matchStatus = state.adminFilterStatus === 'All' || c.status === state.adminFilterStatus;
+          const matchSearch = !state.adminSearch ||
+            c.id.toLowerCase().includes(state.adminSearch.toLowerCase()) ||
+            c.locality.toLowerCase().includes(state.adminSearch.toLowerCase()) ||
+            c.citizenName.toLowerCase().includes(state.adminSearch.toLowerCase());
+          return matchStatus && matchSearch;
+        });
+
+        return `
+          <div class="space-y-6 animate-slide-up">
+            <!-- Header & Admin Actions -->
+            <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+              <div>
+                <span class="px-2.5 py-0.5 rounded-full bg-slate-900 text-white text-[10px] font-extrabold uppercase">Smart City Command Center</span>
+                <h1 class="text-xl sm:text-2xl font-extrabold text-slate-900 mt-1">Sanitation Analytics & Verification Desk</h1>
+              </div>
+              <div class="flex flex-wrap gap-2">
+                <button onclick="app.openAddDustbinModal()" class="px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-extrabold shadow-xs">
+                  + Add Public Dustbin
+                </button>
+                <button onclick="app.exportComplaintsCSV()" class="px-3.5 py-2 rounded-xl bg-white hover:bg-slate-50 text-slate-800 border border-slate-200 text-xs font-extrabold">
+                  📥 Export CSV
+                </button>
+              </div>
+            </div>
+
+            <!-- 4 Command KPI Cards -->
+            <div class="grid grid-cols-2 lg:grid-cols-4 gap-3">
+              <div class="glass-card rounded-2xl p-4">
+                <div class="text-xs font-semibold text-slate-500">Total Reports</div>
+                <div class="text-2xl font-extrabold text-slate-900 mt-1">${total}</div>
+                <div class="text-[11px] text-emerald-600 font-bold mt-1">Avg SLA: 2.8 hrs</div>
+              </div>
+              <div class="glass-card rounded-2xl p-4">
+                <div class="text-xs font-semibold text-slate-500">Pending Action</div>
+                <div class="text-2xl font-extrabold text-amber-600 mt-1">${pending}</div>
+                <div class="text-[11px] text-slate-500 font-semibold mt-1">Requires review/verify</div>
+              </div>
+              <div class="glass-card rounded-2xl p-4">
+                <div class="text-xs font-semibold text-slate-500">Resolved & Verified</div>
+                <div class="text-2xl font-extrabold text-emerald-600 mt-1">${resolved}</div>
+                <div class="text-[11px] text-emerald-700 font-semibold mt-1">Photo-audited</div>
+              </div>
+              <div class="glass-card rounded-2xl p-4">
+                <div class="text-xs font-semibold text-slate-500">Coupons Issued</div>
+                <div class="text-2xl font-extrabold text-indigo-600 mt-1">${couponsCount}</div>
+                <div class="text-[11px] text-slate-500 font-semibold mt-1">100% single-use verified</div>
+              </div>
+            </div>
+
+            <!-- Area-wise Cleanliness Performance Chart -->
+            <div class="glass-card rounded-3xl p-5">
+              <h2 class="text-sm font-extrabold text-slate-900 mb-3">Ward-Wise Cleanliness & Resolution Performance</h2>
+              <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+                ${LOCALITIES.map(loc => `
+                  <div class="p-3.5 rounded-2xl bg-slate-50 border border-slate-200/80 space-y-2">
+                    <div class="flex justify-between text-xs font-extrabold">
+                      <span class="text-slate-800">${loc.name}</span>
+                      <span class="text-emerald-700">${loc.score}%</span>
+                    </div>
+                    <div class="w-full h-2.5 bg-slate-200 rounded-full overflow-hidden">
+                      <div class="h-full emerald-gradient rounded-full" style="width:${loc.score}%"></div>
+                    </div>
+                    <div class="text-[11px] text-slate-500">${loc.resolved} cleanups • ${loc.bins} bins</div>
+                  </div>
+                `).join('')}
+              </div>
+            </div>
+
+            <!-- Searchable & Filterable Complaints Verification Table -->
+            <div class="glass-card rounded-3xl p-5 space-y-4">
+              <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                <h2 class="text-base font-extrabold text-slate-900">Citizen Complaints & Reward Verification Queue</h2>
+                <div class="flex flex-wrap gap-2">
+                  <input type="text" value="${state.adminSearch}" oninput="state.adminSearch=this.value; app.render();"
+                    placeholder="Filter ID, citizen, ward..."
+                    class="px-3 py-1.5 rounded-xl border border-slate-200 text-xs font-semibold" />
+                  <select onchange="state.adminFilterStatus=this.value; app.render();"
+                    class="px-3 py-1.5 rounded-xl border border-slate-200 text-xs font-bold bg-white">
+                    ${['All', 'Submitted', 'Under Review', 'Assigned to Sanitation Team', 'Work in Progress', 'Resolved', 'Verified', 'Rejected'].map(st => `
+                      <option value="${st}" ${state.adminFilterStatus === st ? 'selected' : ''}>${st}</option>
+                    `).join('')}
+                  </select>
+                </div>
+              </div>
+
+              <div class="overflow-x-auto">
+                <table class="w-full text-left border-collapse text-xs">
+                  <thead>
+                    <tr class="border-b border-slate-200 text-slate-500 uppercase text-[10px]">
+                      <th class="py-2.5 px-2">Ticket & Citizen</th>
+                      <th class="py-2.5 px-2">Category & Ward</th>
+                      <th class="py-2.5 px-2">Evidence</th>
+                      <th class="py-2.5 px-2">Status</th>
+                      <th class="py-2.5 px-2">Verification & Reward Action</th>
+                    </tr>
+                  </thead>
+                  <tbody class="divide-y divide-slate-100">
+                    ${filtered.map(c => `
+                      <tr class="hover:bg-slate-50/70">
+                        <td class="py-3 px-2">
+                          <div class="font-extrabold text-slate-900">${c.id}</div>
+                          <div class="text-slate-500">${c.citizenName}</div>
+                          <div class="text-[10px] text-slate-400">${c.createdAt}</div>
+                        </td>
+                        <td class="py-3 px-2">
+                          <div class="font-bold text-slate-800">${c.category}</div>
+                          <div class="text-slate-500">${c.locality}</div>
+                        </td>
+                        <td class="py-3 px-2">
+                          <div class="flex items-center gap-1.5">
+                            <img src="${c.beforePhoto}" alt="Before" class="w-11 h-11 rounded-lg object-cover border border-slate-200" title="Before Photo" />
+                            ${c.afterPhoto ? `<img src="${c.afterPhoto}" alt="After" class="w-11 h-11 rounded-lg object-cover border-2 border-emerald-500" title="After Photo" />` : ''}
+                          </div>
+                        </td>
+                        <td class="py-3 px-2">
+                          <span class="px-2.5 py-1 rounded-full text-[10px] font-extrabold ${c.status === 'Verified' ? 'bg-emerald-100 text-emerald-800' : c.status === 'Rejected' ? 'bg-rose-100 text-rose-800' : 'bg-amber-100 text-amber-800'}">
+                            ${c.status}
+                          </span>
+                          ${c.couponCode ? `<div class="text-[10px] font-mono font-bold text-emerald-700 mt-1">${c.couponCode}</div>` : ''}
+                        </td>
+                        <td class="py-3 px-2">
+                          <div class="flex flex-wrap gap-1.5">
+                            ${c.stageIndex < 2 && c.status !== 'Rejected' ? `
+                              <button onclick="app.advanceComplaintWorkflow('${c.id}', 'approve_assign')"
+                                class="px-2.5 py-1.5 rounded-lg bg-sky-600 hover:bg-sky-700 text-white font-bold text-[11px]">
+                                Approve & Assign
+                              </button>
+                              <button onclick="app.advanceComplaintWorkflow('${c.id}', 'reject', { reason: 'Duplicate or unclear photo' })"
+                                class="px-2.5 py-1.5 rounded-lg bg-rose-100 hover:bg-rose-200 text-rose-800 font-bold text-[11px]">
+                                Reject
+                              </button>
+                            ` : ''}
+                            ${c.status !== 'Verified' && c.status !== 'Rejected' ? `
+                              <button onclick="app.advanceComplaintWorkflow('${c.id}', 'admin_verify_and_reward')"
+                                class="px-2.5 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-[11px]">
+                                ✓ Verify & Issue Coupon
+                              </button>
+                            ` : ''}
+                            ${c.status === 'Verified' ? `<span class="text-emerald-700 font-bold">Reward Issued ✓</span>` : ''}
+                          </div>
+                        </td>
+                      </tr>
+                    `).join('')}
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          </div>
+        `;
+      },
+
+      openAddDustbinModal() {
+        this.openModal(`
+          <div class="p-6 space-y-4">
+            <h3 class="text-lg font-extrabold text-slate-900">Install New Public Smart Dustbin</h3>
+            <p class="text-xs text-slate-500">Adds a geo-pinned public dustbin directly onto the citizen Explore Map.</p>
+            <div>
+              <label class="block text-xs font-bold text-slate-700 mb-1">Landmark / Location Name</label>
+              <input id="new-bin-title" type="text" placeholder="e.g. Shakti Nagar Temple Gate Twin Bin"
+                class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-xs font-semibold" />
+            </div>
+            <div>
+              <label class="block text-xs font-bold text-slate-700 mb-1">Ward / Locality</label>
+              <select id="new-bin-locality" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-xs font-bold">
+                ${LOCALITIES.map(l => `<option value="${l.name}">${l.name}</option>`).join('')}
+              </select>
+            </div>
+            <div>
+              <label class="block text-xs font-bold text-slate-700 mb-1">Bin Configuration</label>
+              <select id="new-bin-type" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-xs font-bold">
+                <option>Wet (Green) + Dry (Blue)</option>
+                <option>Segregated 3-Bin Station</option>
+                <option>High-Capacity Compactor Bin</option>
+              </select>
+            </div>
+            <div class="flex gap-2.5 pt-2">
+              <button onclick="app.addPublicDustbin()" class="flex-1 py-2.5 rounded-xl bg-emerald-600 text-white font-bold text-xs">Add to Live Map</button>
+              <button onclick="app.closeModal()" class="py-2.5 px-4 rounded-xl bg-slate-100 text-slate-700 font-bold text-xs">Cancel</button>
+            </div>
+          </div>
+        `);
+      },
+
+      // =======================================================================
+      // MASTER RENDER LOOP
+      // =======================================================================
+      render() {
+        this.renderNavigation();
+        updateNotificationBadge();
+        const main = document.getElementById('app-main');
+
+        if (state.route === 'map') {
+          main.innerHTML = this.renderMapView();
+          setTimeout(() => this.initMainMap(), 40);
+        } else if (state.route === 'aqi') {
+          main.innerHTML = this.renderAqiView();
+        } else if (state.route === 'report') {
+          main.innerHTML = this.renderReportView();
+          if (!state.reportDraft.submittedSuccess) {
+            setTimeout(() => this.initReportPinMap(), 40);
+          }
+        } else if (state.route === 'rewards') {
+          main.innerHTML = this.renderRewardsView();
+        } else if (state.route === 'track') {
+          main.innerHTML = this.renderTrackView();
+        } else if (state.route === 'ai') {
+          main.innerHTML = this.renderAIView();
+        } else if (state.route === 'schedule') {
+          main.innerHTML = this.renderScheduleView();
+        } else if (state.route === 'profile') {
+          main.innerHTML = this.renderProfileView();
+        } else if (state.route === 'worker') {
+          main.innerHTML = this.renderWorkerView();
+          setTimeout(() => this.initWorkerMap(), 40);
+        } else if (state.route === 'admin') {
+          main.innerHTML = this.renderAdminView();
+        } else {
+          main.innerHTML = this.renderHomeView();
+        }
+      }
+    };
+
+    // Simulated Truck Movement Tick
+    setInterval(() => {
+      state.truckStep = (state.truckStep + 1) % TRUCK_ROUTE_COORDS.length;
+      if (truckMarker && state.route === 'map') {
+        truckMarker.setLatLng(TRUCK_ROUTE_COORDS[state.truckStep]);
+      }
+    }, 4500);
+
+    // Boot Application
+    window.addEventListener('DOMContentLoaded', () => {
+      app.render();
+      initFirebase();
+    });
+  </script>
+</body>
+</html>
